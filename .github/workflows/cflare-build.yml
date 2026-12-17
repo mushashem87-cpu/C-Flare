@@ -31,11 +31,16 @@ jobs:
                   cache-read-only: false
 
             - name: Build Paper/Bukkit jar
-              run: ./gradlew :bukkit:shadowJar --no-daemon --stacktrace
+              run: |
+                if [ ! -f gradlew ] && [ -f C-Flare-Grim/gradlew ]; then
+                  cd C-Flare-Grim
+                fi
+                chmod +x gradlew
+                ./gradlew :bukkit:shadowJar --no-daemon --stacktrace
 
             - name: Upload jar
               uses: actions/upload-artifact@v4
               with:
                   name: C-Flare-jar
-                  path: bukkit/build/libs/*.jar
+                  path: '**/bukkit/build/libs/*.jar'
                   if-no-files-found: error
