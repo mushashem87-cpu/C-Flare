@@ -1,0 +1,9 @@
+-proc:none
+-d
+/tmp/claude-0/-home-claude/06fe09c3-1789-5bdc-a82f-6e625cd59612/scratchpad/out
+ac/grim/grimac/manager/exempt/ExemptManager.java
+ac/grim/grimac/command/commands/GrimExempt.java
+ac/grim/grimac/utils/anticheat/PlayerDataManager.java
+ac/grim/grimac/GrimExternalAPI.java
+ac/grim/grimac/manager/PunishmentManager.java
+../../test/java/ac/grim/grimac/manager/exempt/ExemptManagerTest.java
