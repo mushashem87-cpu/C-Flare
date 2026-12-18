@@ -59,7 +59,7 @@ public class MaceB extends Check implements PreViaPacketReceiveListener {
         if (slot < 0 || slot > 8) return;
         long now = System.currentTimeMillis();
 
-        if (player.inventory.getHotbar(slot).getType() == ItemTypes.MACE) {
+        if (player.inventory.inventory.getHotbar(slot).getType() == ItemTypes.MACE) {
             swapToMaceTick = tick;
             hitSinceSwap = false;
         } else if (hitSinceSwap && swapToMaceTick == tick) {

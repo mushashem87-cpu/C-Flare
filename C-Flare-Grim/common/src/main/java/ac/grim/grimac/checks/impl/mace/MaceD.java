@@ -51,7 +51,7 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
             int slot = new WrapperPlayClientHeldItemChange(event).getSlot();
             if (slot < 0 || slot > 8) return;
 
-            if (player.inventory.getHotbar(slot).getType() == ItemTypes.MACE) {
+            if (player.inventory.inventory.getHotbar(slot).getType() == ItemTypes.MACE) {
                 maceSwapTick = tick;
                 maceHitTick = -100L;
                 hitAirborne = false;
