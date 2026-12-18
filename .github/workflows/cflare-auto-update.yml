@@ -20,16 +20,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Apply uploaded update zip(s)
+      - name: Detect project directory & apply update zip(s)
         id: unzip
         run: |
           set -e
+          TARGET_DIR="."
+          if [ ! -f "./gradlew" ] && [ -f "./C-Flare-Grim/gradlew" ]; then
+            TARGET_DIR="./C-Flare-Grim"
+          fi
+          echo "target_dir=$TARGET_DIR" >> "$GITHUB_OUTPUT"
+          echo "Detected project directory: $TARGET_DIR"
+
           mkdir -p applied-updates
           found=0
           shopt -s nullglob
           for z in updates/*.zip C-Flare-update*.zip *-update-*.zip; do
-            echo "Applying update: $z"
-            unzip -o "$z" -d .
+            [ -f "$z" ] || continue
+            echo "Applying update: $z -> $TARGET_DIR"
+            unzip -o "$z" -d "$TARGET_DIR"
             mv "$z" "applied-updates/$(date +%Y%m%d-%H%M%S)-$(basename "$z")"
             found=1
           done
@@ -63,6 +71,7 @@ jobs:
 
       - name: Build C-Flare jar
         if: steps.unzip.outputs.found == '1'
+        working-directory: ${{ steps.unzip.outputs.target_dir }}
         run: |
           chmod +x gradlew
           ./gradlew :bukkit:shadowJar --no-daemon --stacktrace
@@ -72,5 +81,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: C-Flare-jar
-          path: bukkit/build/libs/*.jar
+          path: ${{ steps.unzip.outputs.target_dir }}/bukkit/build/libs/*.jar
           if-no-files-found: error
