@@ -25,6 +25,7 @@ import ac.grim.grimac.platform.api.sender.Sender;
 import ac.grim.grimac.platform.api.sender.SenderFactory;
 import ac.grim.grimac.platform.bukkit.initables.BukkitBStats;
 import ac.grim.grimac.platform.bukkit.initables.BukkitLuckPermsInitable;
+import ac.grim.grimac.platform.bukkit.initables.BukkitBanListener;
 import ac.grim.grimac.platform.bukkit.initables.BukkitMuteListener;
 import ac.grim.grimac.platform.bukkit.initables.BukkitTickEndEvent;
 import ac.grim.grimac.platform.bukkit.manager.BukkitItemResetHandler;
@@ -79,7 +80,41 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
     @Override
     public void onLoad() {
         LOADER = this;
+        migrateLegacyDataFolder();
         GrimAPI.INSTANCE.load(this, this.getBukkitInitTasks());
+    }
+
+    /**
+     * The plugin used to be called GrimAC (data folder plugins/GrimAC). Now it is C-Flare, so on the very first start
+     * the old folder is copied once into plugins/C-Flare. The old folder is left untouched as a backup.
+     */
+    private void migrateLegacyDataFolder() {
+        try {
+            java.io.File current = getDataFolder();
+            java.io.File parent = current.getParentFile();
+            if (parent == null) return;
+            java.io.File legacy = new java.io.File(parent, "GrimAC");
+            if (!legacy.isDirectory() || legacy.getCanonicalFile().equals(current.getCanonicalFile())) return;
+            String[] existing = current.list();
+            if (existing != null && existing.length > 0) return; // C-Flare already has its own data
+
+            java.nio.file.Path from = legacy.toPath();
+            java.nio.file.Path to = current.toPath();
+            try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(from)) {
+                for (java.nio.file.Path source : (Iterable<java.nio.file.Path>) walk::iterator) {
+                    java.nio.file.Path target = to.resolve(from.relativize(source).toString());
+                    if (java.nio.file.Files.isDirectory(source)) {
+                        java.nio.file.Files.createDirectories(target);
+                    } else {
+                        java.nio.file.Files.createDirectories(target.getParent());
+                        java.nio.file.Files.copy(source, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+            }
+            getLogger().info("Imported your old plugins/GrimAC folder into plugins/" + getName() + " (the old folder was left untouched).");
+        } catch (Exception e) {
+            getLogger().warning("Could not import the old plugins/GrimAC folder: " + e.getMessage());
+        }
     }
 
     private Initable[] getBukkitInitTasks() {
@@ -89,6 +124,7 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
                 new BukkitBStats(),
                 new BukkitLuckPermsInitable(),
                 new BukkitMuteListener(),
+                new BukkitBanListener(),
                 (StartableInitable) () -> {
                     if (BukkitMessagePlaceHolderManager.hasPlaceholderAPI) {
                         new PlaceholderAPIExpansion().register();
@@ -191,7 +227,7 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
             return new CloudCommandService(this::createCloudCommandManager, commandArguments);
         } catch (Throwable t) {
             LogUtil.warn("CRITICAL: Failed to initialize Command Framework. " +
-                    "Grim will continue to run with no commands.", t);
+                    "C-Flare will continue to run with no commands.", t);
             return () -> {};
         }
     }

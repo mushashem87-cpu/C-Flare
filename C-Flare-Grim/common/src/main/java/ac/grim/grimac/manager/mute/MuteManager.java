@@ -166,7 +166,7 @@ public final class MuteManager {
     /** Message shown to a muted player who tries to chat. Uses & colour codes. */
     public static String muteNotice(Entry entry) {
         String time = entry.isPermanent() ? "permanently" : "for another " + formatDuration(entry.remainingMillis());
-        return "&bC-Flare &8» &cYou are muted " + time + ". &7Reason: &f" + entry.reason();
+        return "&4\u2726 &c&lC-Flare &8\u00BB &cYou are muted " + time + ". &7Reason: &f" + entry.reason();
     }
 
     private static String clean(String text) {

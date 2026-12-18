@@ -91,9 +91,9 @@ public class Check extends GrimProcessor implements AbstractCheck {
 
     public final void updatePermissions() {
         final String id = getConfigName().toLowerCase();
-        exemptPermission = player.hasPermission("grim.exempt." + id);
-        noSetbackPermission = player.hasPermission("grim.nosetback." + id);
-        noModifyPacketPermission = player.hasPermission("grim.nomodifypacket." + id);
+        exemptPermission = player.hasPermission("cflare.exempt." + id);
+        noSetbackPermission = player.hasPermission("cflare.nosetback." + id);
+        noModifyPacketPermission = player.hasPermission("cflare.nomodifypacket." + id);
     }
 
     public final boolean flag() {
@@ -134,6 +134,7 @@ public class Check extends GrimProcessor implements AbstractCheck {
         if (FLAG_CHANNEL.fire(player, this, verbose)) return false;
 
         player.punishmentManager.handleViolation(this);
+        player.checkManager.get(ac.grim.grimac.manager.shield.ThreatShield.class).onFlag(this);
         lastViolationTime = System.currentTimeMillis();
         violations++;
         String verboseWithoutGl = verbose.get().replaceAll(" /gl .*", "");
@@ -152,6 +153,7 @@ public class Check extends GrimProcessor implements AbstractCheck {
         if (FLAG_CHANNEL.fire(player, this, rendered)) return false;
 
         player.punishmentManager.handleViolation(this);
+        player.checkManager.get(ac.grim.grimac.manager.shield.ThreatShield.class).onFlag(this);
         lastViolationTime = System.currentTimeMillis();
         violations++;
         GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()

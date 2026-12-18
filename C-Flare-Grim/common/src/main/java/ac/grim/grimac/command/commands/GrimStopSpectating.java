@@ -22,11 +22,11 @@ public class GrimStopSpectating implements BuildableCommand {
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("stopspectating")
-                        .permission("grim.spectate")
+                        .permission("cflare.spectate")
                         .optional("here", StringParser.stringParser(), SuggestionProvider.blocking((ctx, in) -> {
-                            if (ctx.sender().hasPermission("grim.spectate.stophere")) {
+                            if (ctx.sender().hasPermission("cflare.spectate.stophere")) {
                                 return List.of(Suggestion.suggestion("here"));
                             }
                             return List.of(); // No suggestions if no permission
@@ -40,7 +40,7 @@ public class GrimStopSpectating implements BuildableCommand {
         Sender sender = commandContext.sender();
         String string = commandContext.getOrDefault("here", null);
         if (GrimAPI.INSTANCE.getSpectateManager().isSpectating(sender.getUniqueId())) {
-            boolean teleportBack = string == null || !string.equalsIgnoreCase("here") || !sender.hasPermission("grim.spectate.stophere");
+            boolean teleportBack = string == null || !string.equalsIgnoreCase("here") || !sender.hasPermission("cflare.spectate.stophere");
             PlatformPlayer player = Objects.requireNonNull(sender.getPlatformPlayer(), "player");
             GrimAPI.INSTANCE.getSpectateManager().disable(player, teleportBack);
         } else {

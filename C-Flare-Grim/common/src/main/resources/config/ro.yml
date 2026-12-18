@@ -34,7 +34,7 @@ client-brand:
     disconnect-blacklisted-forge-versions: true
 
 spectators:
-    # Ascunde toți spectatorii cu permisiunea grim.spectator indiferent dacă spectează activ sau nu
+    # Ascunde toți spectatorii cu permisiunea cflare.spectate indiferent dacă spectează activ sau nu
     hide-regardless: false
     # Va face spectatorii invizibili doar în aceste lumi, lasă gol pentru a permite în toate lumile
     allowed-worlds:

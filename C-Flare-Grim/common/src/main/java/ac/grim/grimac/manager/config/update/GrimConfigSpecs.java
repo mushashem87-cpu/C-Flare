@@ -120,13 +120,69 @@ public final class GrimConfigSpecs {
 
     /**
      * v2 -> v3 (C-Flare): the maroon alert format and the C-Flare prefix reach existing servers automatically.
-     * A value is only replaced while it is still the untouched upstream default, so custom edits are kept
-     * (the old file is also saved as messages.yml.v2.bak by the updater).
+     * v3 -> v4 (C-Flare): the legendary prefix, {@code /cflare} commands and the maroon colour theme.
+     * A value is only replaced while it is still the untouched previous default, so custom edits are kept
+     * (the old file is also saved as a .bak by the updater).
      */
     public static @NotNull ConfigUpdater.Spec messages() {
-        return ConfigUpdater.Spec.builder("/messages/", 3, ConfigUpdater.ConfigFlavor.V2)
+        return ConfigUpdater.Spec.builder("/messages/", 4, ConfigUpdater.ConfigFlavor.V2)
                 .migration(3, GrimConfigSpecs::upgradeCFlareMessages)
+                .migration(4, GrimConfigSpecs::upgradeCFlareMessagesV4)
                 .build();
+    }
+
+    /** The v3 C-Flare prefix (before the legendary prefix). */
+    private static final String V3_PREFIX = "&#800000&lC-Flare &8\u00BB";
+
+    private static java.util.Map<?, ?> loadBundledEnglishMessages() {
+        try (java.io.InputStream in = GrimConfigSpecs.class.getResourceAsStream("/messages/en.yml")) {
+            if (in == null) return null;
+            Object loaded = new org.yaml.snakeyaml.Yaml().load(in);
+            return loaded instanceof java.util.Map<?, ?> map ? map : null;
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * v3 -> v4. Brings the legendary prefix, the /cflare commands and the maroon theme to existing servers:
+     * <ul>
+     *   <li>prefix / alerts-format / alerts-format-proxy: replaced while still an untouched upstream or v3 default</li>
+     *   <li>every other text: "/grim " becomes "/cflare " (also inside custom texts), and an untouched English v3 default
+     *       gets the new colours</li>
+     * </ul>
+     */
+    private static void upgradeCFlareMessagesV4(MigrationContext ctx) {
+        java.util.Map<?, ?> bundled = loadBundledEnglishMessages();
+        if (bundled == null) return;
+
+        for (java.util.Map.Entry<?, ?> entry : bundled.entrySet()) {
+            if (!(entry.getKey() instanceof String key) || !(entry.getValue() instanceof String fresh)) continue;
+            if (key.equals("config-version")) continue;
+            String current = ctx.input().getString(key);
+            if (current == null) continue;
+            String trimmed = current.trim();
+
+            if (key.equals("prefix")) {
+                if (trimmed.equals(OLD_PREFIX) || trimmed.equals(V3_PREFIX)) ctx.output().put(key, fresh);
+                continue;
+            }
+            if (key.equals("alerts-format") || key.equals("alerts-format-proxy")) {
+                String v3 = fresh.replace("/cflare ", "/grim ");
+                boolean untouched = trimmed.equals(v3)
+                        || trimmed.equals(key.equals("alerts-format") ? OLD_ALERTS_FORMAT : OLD_ALERTS_FORMAT_PROXY);
+                if (untouched) ctx.output().put(key, fresh);
+                else if (current.contains("/grim ")) ctx.output().put(key, current.replace("/grim ", "/cflare "));
+                continue;
+            }
+
+            String v3Default = fresh.replace("&#A02030", "&b").replace("/cflare ", "/grim ").replace("C-Flare:", "Grim:");
+            if (trimmed.equals(v3Default.trim())) {
+                ctx.output().put(key, fresh);
+            } else if (current.contains("/grim ")) {
+                ctx.output().put(key, current.replace("/grim ", "/cflare "));
+            }
+        }
     }
 
     private static final String OLD_PREFIX = "&bGrim &8\u00BB";

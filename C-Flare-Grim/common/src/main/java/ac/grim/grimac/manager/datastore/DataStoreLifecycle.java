@@ -971,7 +971,7 @@ public final class DataStoreLifecycle implements StartableInitable, StoppableIni
     }
 
     public synchronized void reload() {
-        logger.info("[grim-datastore] /grim reload: tearing down datastore...");
+        logger.info("[grim-datastore] /cflare reload: tearing down datastore...");
         close();
         start();
     }

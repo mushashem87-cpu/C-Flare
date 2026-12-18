@@ -1,4 +1,4 @@
-# GrimAC main configuration
+# C-Flare main configuration (based on GrimAC, GPLv3)
 # Source code: https://github.com/MWHunter/Grim
 # Copyright 2025 DefineOutside and contributors, Licensed under GPLv3.
 # Modified binaries, or plugins with copied grim code, must be private,
@@ -35,7 +35,7 @@ client-brand:
     disconnect-blacklisted-forge-versions: true
 
 spectators:
-    # Nascondi tutti gli spettatori con il permesso grim.spectator indipendentemente dal fatto che stiano effettivamente spettando attivamente
+    # Nascondi tutti gli spettatori con il permesso cflare.spectate indipendentemente dal fatto che stiano effettivamente spettando attivamente
     hide-regardless: false
     # Renderà gli spettatori nascosti solo in questi mondi, lasciare vuoto per consentire tutti i mondi
     allowed-worlds:

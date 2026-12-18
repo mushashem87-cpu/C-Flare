@@ -1,125 +1,93 @@
-<div align="center">
- <h1>GrimAC</h1>
+<h1 align="center">C-Flare AntiCheat</h1>
 
- <div>
-  <a href="https://github.com/GrimAnticheat/Grim/actions/workflows/gradle-publish.yml">
-   <img alt="Workflow" src="https://img.shields.io/github/actions/workflow/status/GrimAnticheat/Grim/gradle-publish.yml?style=flat&logo=github"/>
-  </a>&nbsp;&nbsp;
-  <a href="https://modrinth.com/plugin/grimac">
-   <img alt="Modrinth" src="https://img.shields.io/modrinth/v/LJNGWSvH?style=flat&label=version&logo=modrinth">
-  </a>&nbsp;&nbsp;
-  <a href="https://modrinth.com/plugin/grimac#download">
-   <img alt="Downloads" src="https://img.shields.io/modrinth/dt/LJNGWSvH?style=flat&logo=modrinth&label=downloads&link=https%3A%2F%2Fmodrinth.com%2Fplugin%2Fgrimac%23download">
-  </a>&nbsp;&nbsp;
-  <a href="https://discord.grim.ac">
-   <img alt="Discord" src="https://img.shields.io/discord/811396969670901800?style=flat&label=discord&logo=discord">
-  </a>
- </div>
- <br>
-</div>
+C-Flare is a prediction-based Minecraft anticheat for Paper / Folia / Spigot (and Fabric), a fork of
+[GrimAC](https://github.com/GrimAnticheat/Grim) (GPLv3). The checks are the upstream prediction engine plus the C-Flare
+additions (aim suite, built-in mute, exempt list, lag guard, maroon alert system).
 
-GrimAC is an open source Minecraft anticheat designed to support the latest versions of Minecraft.
-It currently supports Minecraft versions 1.8–26.3. Geyser players are fully exempt from the anticheat to prevent false positives.
-This project is considered feature-complete for the 2.0 (open-source) branch. If you would like a bug fix or enhancement and cannot sponsor the work, pull requests are welcome.
-A premium version is planned, which will offer additional subscription-based paid checks, such as heuristics.
+## Install
 
-## Downloads
+1. Run the **C-Flare Build** workflow on GitHub (Actions tab) and download the `C-Flare-jar` artifact.
+2. Put `C-Flare-<version>.jar` into `plugins/` together with [PacketEvents](https://github.com/retrooper/packetevents) if your build does not shade it.
+3. Start the server. If an old `plugins/GrimAC` folder exists it is copied once into `plugins/C-Flare` (the old folder is left untouched).
 
-- Latest updates:
-  - **[Modrinth](https://modrinth.com/plugin/grimac)** *(recommended)*
-  - GitHub
-  artifacts: [Bukkit](https://nightly.link/GrimAnticheat/Grim/workflows/gradle-publish/2.0/grimac-bukkit.zip), [Fabric](https://nightly.link/GrimAnticheat/Grim/workflows/gradle-publish/2.0/grimac-fabric.zip) *(bleeding edge)*
-- Major releases only:
-  - ~~[Hangar](https://hangar.papermc.io/GrimAnticheat/GrimAnticheat)~~
-  - ~~[SpigotMC](https://www.spigotmc.org/resources/grim-anticheat.99923/)~~
+Message files update themselves (`messages.yml` config-version 4): the new prefix, `/cflare` commands and colours reach
+existing servers, text you edited yourself is kept (the old file is saved as a backup).
 
-## Requirements & Installation
+## Commands
 
-- Java 17 or higher. *For more details, see [Updating-to-Java-17](https://github.com/GrimAnticheat/Grim/wiki/Updating-to-Java-17).*
-- A Spigot, Paper, Folia, or Fabric server environment. *For more details, see [Supported-environments](https://github.com/GrimAnticheat/Grim/wiki/Supported-environments).*
+Main command `/cflare` (aliases `/cf`, `/cflareac`). `/cflare` alone opens the command centre.
+The help screen only lists what you may use, and every entry is clickable.
 
-If you use a proxy such as Velocity or BungeeCord:
-- If you use Geyser, Floodgate must be installed on the backend server (where Grim is) so Grim can access the Floodgate API.
-- If you use ViaVersion, it must be installed on the backend server (where Grim is) ONLY.
-  Grim does not support having ViaVersion installed on the proxy, even if it is also installed on the backend.
+| Command | Permission | What it does |
+|---|---|---|
+| `/cflare` , `/cflare help` | `cflare.help` | Command centre |
+| `/cflare info` | `cflare.help` | Status overview (version, platform, TPS, tracked / exempt / muted, uptime) |
+| `/cflare alerts` | `cflare.alerts` | Toggle alerts |
+| `/cflare verbose` | `cflare.verbose` | Show every flag without buffers |
+| `/cflare brands` | `cflare.brand` | Toggle client brand notices |
+| `/cflare sendalert <message>` | `cflare.sendalert` | Custom alert to staff |
+| `/cflare profile <player>` | `cflare.profile` | Ping, version, brand, sensitivity |
+| `/cflare spectate <player>` , `/cflare stopspectating` | `cflare.spectate` | Spectate a player |
+| `/cflare history <player> ...` | `cflare.history` | Session history |
+| `/cflare list <list>` | `cflare.list` | Lists of specific data |
+| `/cflare exempt <player> [duration] [reason]` , `unexempt`, `exemptlist` | `cflare.exemptmanage` | Built-in exempt list |
+| `/cflare mute`, `tempmute`, `unmute`, `mutelist` | `cflare.mute` | Built-in mute |
+| `/cflare ban`, `tempban`, `unban`, `banlist`, `baninfo`, `kick` | `cflare.ban` | Built-in ban system with the C-Flare ban screen (reason, duration, expiry, ban ID) |
+| `/cflare reload` | `cflare.reload` | Reload configuration |
+| `/cflare version` | `cflare.version` | Installed version |
+| `/cflare perf`, `debug`, `log`, `dump`, `testwebhook` | `cflare.performance`, `cflare.debug`, `cflare.log`, `cflare.dump`, `cflare.testwebhook` | Developer tools |
 
-## Resources
+Punishment command lists (`punishments.yml`) can use them, for example `cflare tempmute %player% 30m Reason`
+or `cflare tempban %player% 7d Killaura (%check_name%)`. Bans are stored in `plugins/C-Flare/bans.tsv`.
+Bans are enforced at login on Bukkit / Paper / Folia (on Fabric the player is kicked but not blocked from rejoining).
+Optional config keys for the ban screen: `ban-screen.title`, `ban-screen.appeal`, `ban-screen.footer`.
 
-- For documentation and examples visit the [Wiki](https://github.com/GrimAnticheat/Grim/wiki).
-- For answers to commonly asked questions visit the [FAQ](https://github.com/GrimAnticheat/Grim/wiki/FAQ).
-- For community support and project discussion join our [Discord](https://discord.grim.ac).
+## New protection layer
 
-## Pull Requests
+| Check | What it catches | Default action |
+|---|---|---|
+| `Honeypot` | A hidden fake player is sent behind a player while he fights another player. A normal client can never aim at it, so an attack on it is a killaura / multi-aura | alert, kick on the 3rd flag |
+| `MaceA` | Up / down moves of 0.8+ blocks in single ticks with a mace (fall distance farming) | alert |
+| `MaceB` | Switch to mace + hit (+ switch away) in one tick, repeated | alert |
+| `MaceC` (experimental) | Smash with a fall distance that does not match the movement | alert |
+| `AutoClickerA` | 3 seconds in a row above 21 clicks per second | alert |
+| `AutoClickerB` (experimental) | Click rhythm that is far too regular | alert |
 
-See [Contributing](CONTRIBUTING.md) for more information about contributing and what our guidelines
-are.
+Honeypot config (all optional, `config.yml`): `honeypot.enabled` (true), `honeypot.distance` (3.0),
+`honeypot.combat-seconds` (6), `honeypot.min-angle` (50). It needs a 1.20.2+ server.
+| `AuraSwitch` | 3+ different targets attacked within 5 ticks, three times in 20 s (switch / multi aura) | alert |
 
-## Developer Plugin API
+| `AimSilent` | Turn away and back to the exact same angle around an attack (silent rotation mods) | alert |
+| `InventoryMoveA` | Sprinting / holding movement keys between inventory clicks (also works when a mod only stops for the click itself) | alert |
+| `SilentSwap` | Select slot, act, select the old slot again inside one tick (auto totem / auto mace / slot sync mods) | alert |
 
-Grim's plugin API allows you to integrate Grim into your own plugins. Visit
-the [plugin API repository](https://github.com/GrimAnticheat/GrimAPI) for the source code and more
-information.
+Alerts now start early: `Combat` (Aim) alerts from 3 flags (was 20), `Misc` from 5 (was 10), and inventory move
+(`MultiActionsC/D` + `InventoryMoveA`) has its own group that alerts on the first flag.
 
-## Compiling From Source
+**Threat Shield** (`shield.*` in `config.yml`): every flag of every check adds points to one risk score per player
+(Honeypot 25, MaceA 10, MaceB / AuraSwitch 8, Reach / Hitboxes 6, AutoClickerA 5, Aim 3, others 0.5; change with
+`shield.weights.<CheckName>`). A single check can contribute at most 50 % of the threshold (`shield.single-check-cap`),
+so at least two different checks must agree. At the threshold (`shield.threshold`, default 60, drains over
+`shield.window-seconds`, default 300) the player gets a strike and the next ladder step runs:
+`shield.ladder` default `kick, tempban 1d, tempban 7d, ban`. Turn it off with `shield.enabled: false`.
+Permission `cflare.shield.bypass` skips it. Strikes are stored in `strikes.tsv`.
 
-1. `git clone https://github.com/GrimAnticheat/Grim.git`
-2. `cd Grim`
-3. `./gradlew build`
-4. The final jars will compile into the `<platform>/build/libs` folders
+Experimental checks only run when `experimental-checks: true`.
 
-## Grim Supremacy
+## Permissions
 
-What makes Grim stand out against other anticheats?
+Every node moved from `grim.*` to `cflare.*` (for example `cflare.alerts`, `cflare.exempt`, `cflare.exempt.<check>`,
+`cflare.nosetback`, `cflare.nomodifypacket`). Old `grim.*` nodes that are explicitly granted (LuckPerms) keep working,
+so a server does not lose staff access when updating.
 
-### Movement Simulation Engine
+PlaceholderAPI: the identifier is now `cflare` (`%cflare_version%`, `%cflare_player_ping%`, ...).
 
-* We have a 1:1 replication of the player's possible movements
-    * This covers everything from basic walking, swimming, knockback, cobwebs, to bubble columns
-    * It even covers riding entities from boats to pigs to striders
-* Built upon covering edge cases to confirm accuracy
-* 1.13+ clients on 1.13+ servers, 1.12- clients on 1.13+ servers, 1.13+ clients on 1.12- servers,
-  and 1.12- clients on 1.12- servers are all supported regardless of the large technical changes
-  between these versions.
-* The order of collisions depends on the client version and is correct
-* Accounts for minor bounding box differences between versions, for example:
-    * Single glass panes will be a + shape for 1.7-1.8 players and * for 1.9+ players
-    * 1.13+ clients on 1.8 servers see the + glass pane hitbox due to ViaVersion
-    * Many other blocks have this extreme attention to detail.
-    * Waterlogged blocks do not exist for 1.12 or below players
-    * Blocks that do not exist in the client's version use ViaVersion's replacement block
-    * Block data that cannot be translated to previous versions is replaced correctly
-    * All vanilla collision boxes have been implemented
+## Build
 
-### Fully asynchronous and multithreaded design
+Java 25 toolchain, `./gradlew :bukkit:shadowJar` (the GitHub workflow does this). The jar is written to
+`bukkit/build/libs/C-Flare-<version>.jar`.
 
-* All movement checks and the overwhelming majority of listeners run on the Netty thread
-* The anticheat can scale to many hundreds of players, if not more
-* Thread safety is carefully thought out
-* The next core allows for this design
+## License
 
-### Full world replication
-
-* The anticheat keeps a replica of the world for each player
-* The replica is created by listening to chunk data packets, block places, and block changes
-* On all versions, chunks are compressed to 16-64 kb per chunk using palettes
-* Using this cache, the anticheat can safely access the world state
-* Per player, the cache allows for multithreaded design
-* Sending players fake blocks with packets is safe and does not lead to falses
-* The world is recreated for each player to allow lag compensation
-* Client sided blocks cause no issues with packet based blocks. Block glitching does not false the
-  anticheat.
-
-### Latency compensation
-
-* World changes are queued until they reach the player
-* This means breaking blocks under a player does not false the anticheat
-* Everything from flying status to movement speed will be latency compensated
-
-### Inventory compensation
-
-* The player's inventory is tracked to prevent ghost blocks at high latency, and other errors
-
-### Secure by design, not obscurity
-
-* All systems are designed to be highly secure and mathematically impossible to bypass
-* For example, the prediction engine knows all possible movements and cannot be bypassed
+GPLv3, see `LICENSE`. C-Flare is based on GrimAC by the GrimAC contributors; the original copyright and license
+headers stay in the source.

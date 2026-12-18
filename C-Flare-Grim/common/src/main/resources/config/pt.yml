@@ -35,7 +35,7 @@ client-brand:
     disconnect-blacklisted-forge-versions: true
 
 spectators:
-    # Esconde todos espectadores com a permissão 'grim.spectator' mesmo se não estiverem ativamente espectando.
+    # Esconde todos espectadores com a permissão cflare.spectate mesmo se não estiverem ativamente espectando.
     hide-regardless: false
     # Fará os espectadores serem escondidos apenas nos mundos listados abaixo, deixe em branco para habilitar em todos os mundos.
     allowed-worlds:

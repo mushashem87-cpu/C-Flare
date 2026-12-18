@@ -118,10 +118,10 @@ dependencies {
 }
 
 bukkit {
-    name = "GrimAC"
-    author = "GrimAC"
+    name = "C-Flare"
+    authors = listOf("C-Flare", "GrimAC (upstream, GPLv3)")
+    description = "C-Flare AntiCheat - prediction based anticheat"
     main = "ac.grim.grimac.platform.bukkit.GrimACBukkitLoaderPlugin"
-    website = "https://grim.ac/"
     apiVersion = "1.13"
     foliaSupported = true
 
@@ -151,83 +151,93 @@ bukkit {
     )
 
     permissions {
-        register("grim.alerts") {
+        register("cflare.alerts") {
             description = "Receive alerts for violations"
             default = Permission.Default.OP
         }
 
-        register("grim.alerts.enable-on-join") {
+        register("cflare.alerts.enable-on-join") {
             description = "Enable alerts on join"
             default = Permission.Default.OP
         }
 
-        register("grim.performance") {
+        register("cflare.performance") {
             description = "Check performance metrics"
             default = Permission.Default.OP
         }
 
-        register("grim.mute") {
+        register("cflare.mute") {
             description = "Use the C-Flare built-in mute commands (mute, tempmute, unmute, mutelist)"
             default = Permission.Default.OP
         }
 
-        register("grim.exemptmanage") {
+        register("cflare.shield.bypass") {
+            description = "Never touched by the C-Flare threat shield escalation ladder"
+            default = Permission.Default.FALSE
+        }
+
+        register("cflare.ban") {
+            description = "Use the C-Flare built-in ban commands (ban, tempban, unban, banlist, baninfo, kick)"
+            default = Permission.Default.OP
+        }
+
+        register("cflare.exemptmanage") {
             description = "Use the C-Flare built-in exempt commands (exempt, unexempt, exemptlist)"
             default = Permission.Default.OP
         }
 
-        register("grim.profile") {
+        register("cflare.profile") {
             description = "Check user profile"
             default = Permission.Default.OP
         }
 
-        register("grim.brand") {
+        register("cflare.brand") {
             description = "Show client brands on join"
             default = Permission.Default.OP
         }
 
-        register("grim.brand.enable-on-join") {
+        register("cflare.brand.enable-on-join") {
             description = "Enable showing client brands on join"
             default = Permission.Default.OP
         }
 
-        register("grim.sendalert") {
+        register("cflare.sendalert") {
             description = "Send cheater alert"
             default = Permission.Default.OP
         }
 
-        register("grim.nosetback") {
+        register("cflare.nosetback") {
             description = "Disable setback"
             default = Permission.Default.FALSE
         }
 
-        register("grim.nomodifypacket") {
+        register("cflare.nomodifypacket") {
             description = "Disable modifying packets"
             default = Permission.Default.FALSE
         }
 
-        register("grim.disabled") {
+        register("cflare.disabled") {
             description = "Disable Grim checks while keeping player state tracked"
             default = Permission.Default.FALSE
         }
 
-        register("grim.exempt") {
+        register("cflare.exempt") {
             description = "Exempt from all checks"
             default = Permission.Default.FALSE
         }
 
-        register("grim.verbose") {
+        register("cflare.verbose") {
             description = "Receive verbose alerts for violations"
             default = Permission.Default.OP
         }
 
-        register("grim.verbose.enable-on-join") {
+        register("cflare.verbose.enable-on-join") {
             description =
                 "Enable verbose alerts on join"
             default = Permission.Default.FALSE
         }
 
-        register("grim.list") {
+        register("cflare.list") {
             description =
                 "Shows lists of specific data"
             default = Permission.Default.FALSE
@@ -269,6 +279,7 @@ tasks {
     }
 
     shadowJar {
+        archiveFileName.set("C-Flare-${rootProject.version}.jar")
         exclude("META-INF/services/javax.annotation.processing.Processor")
 
         if (!BuildConfig.shadePE) {

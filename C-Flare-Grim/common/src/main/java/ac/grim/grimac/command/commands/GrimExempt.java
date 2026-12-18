@@ -21,21 +21,21 @@ import java.util.UUID;
 
 /**
  * C-Flare built-in exemption commands (no permission plugin needed):
- * /grim exempt &lt;player&gt; [duration] [reason]  - exempt (permanent when no duration is given)
- * /grim unexempt &lt;name&gt;                      - remove the exemption
- * /grim exemptlist                           - show active exemptions
+ * /cflare exempt &lt;player&gt; [duration] [reason]  - exempt (permanent when no duration is given)
+ * /cflare unexempt &lt;name&gt;                      - remove the exemption
+ * /cflare exemptlist                           - show active exemptions
  *
  * An exempt player is skipped by every check, alert and punishment.
  * The list is saved in exempts.tsv and re-applied when the player joins.
  */
 public class GrimExempt implements BuildableCommand {
     private static final String KEY = "cflare-exempt-text";
-    private static final String PERMISSION = "grim.exemptmanage";
+    private static final String PERMISSION = "cflare.exemptmanage";
 
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("exempt")
                         .permission(PERMISSION)
                         .required("target", arguments.singlePlayerSelectorParser())
@@ -48,7 +48,7 @@ public class GrimExempt implements BuildableCommand {
         );
 
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("unexempt")
                         .permission(PERMISSION)
                         .required("name", StringParser.stringParser(), SuggestionProvider.blocking((ctx, in) ->
@@ -59,7 +59,7 @@ public class GrimExempt implements BuildableCommand {
         );
 
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("exemptlist")
                         .permission(PERMISSION)
                         .handler(this::handleList)
@@ -84,7 +84,7 @@ public class GrimExempt implements BuildableCommand {
         boolean liveNow = GrimAPI.INSTANCE.getPlayerDataManager().exemptOnline(uuid);
 
         String time = duration == ExemptManager.PERMANENT ? "permanently" : "for " + MuteManager.formatDuration(duration);
-        send(sender, "%prefix% &b" + target.getName() + " &fis now exempt from all checks " + time + ". &7Reason: &f" + reason
+        send(sender, "%prefix% &#A02030" + target.getName() + " &fis now exempt from all checks " + time + ". &7Reason: &f" + reason
                 + (liveNow ? "" : " &8(applies when he joins)"));
 
         broadcast("&#800000&lExempt &8» &f" + target.getName() + " &7exempted " + time
@@ -100,7 +100,7 @@ public class GrimExempt implements BuildableCommand {
             return;
         }
         GrimAPI.INSTANCE.getPlayerDataManager().clearExemptionOnline(entry.uuid());
-        send(sender, "%prefix% &b" + entry.name() + " &fis no longer exempt. &7Checks start again when he rejoins.");
+        send(sender, "%prefix% &#A02030" + entry.name() + " &fis no longer exempt. &7Checks start again when he rejoins.");
 
         broadcast("&#800000&lExempt &8» &f" + entry.name() + " &7is checked again &8(removed by &f" + sender.getName() + "&8)");
     }
@@ -115,7 +115,7 @@ public class GrimExempt implements BuildableCommand {
         send(sender, "%prefix% &fExempt players &7(" + list.size() + ")&f:");
         for (ExemptManager.Entry e : list) {
             String left = e.isPermanent() ? "permanent" : MuteManager.formatDuration(e.remainingMillis()) + " left";
-            send(sender, "&8- &b" + e.name() + " &7| &f" + left + " &7| &f" + e.reason() + " &7| by &f" + e.issuer());
+            send(sender, "&8- &#A02030" + e.name() + " &7| &f" + left + " &7| &f" + e.reason() + " &7| by &f" + e.issuer());
         }
     }
 

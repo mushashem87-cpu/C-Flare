@@ -18,9 +18,9 @@ public class GrimBrands implements BuildableCommand {
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("brands", Description.of("Toggle brands for the sender"))
-                        .permission("grim.brand")
+                        .permission("cflare.brand")
                         .handler(this::handleBrands)
         );
     }

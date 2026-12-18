@@ -2,6 +2,7 @@ package ac.grim.grimac.platform.fabric.sender;
 
 import ac.grim.grimac.platform.api.permissions.PermissionDefaultValue;
 import ac.grim.grimac.platform.api.sender.SenderFactory;
+import ac.grim.grimac.utils.anticheat.CFlarePermissions;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,6 +47,17 @@ public abstract class AbstractFabricSenderFactory<T> extends SenderFactory<T> {
 
     @Override
     public boolean hasPermission(T sender, String node) {
+        if (hasPermissionNode(sender, node)) return true;
+        // legacy grim.* twin of a cflare.* node (only when explicitly granted through a permissions API)
+        String legacy = CFlarePermissions.legacyTwin(node);
+        if (legacy != null && HAS_PERMISSIONS_API) {
+            Boolean value = queryPermissionValue(sender, legacy);
+            return value != null && value;
+        }
+        return false;
+    }
+
+    private boolean hasPermissionNode(T sender, String node) {
         if (HAS_PERMISSIONS_API) {
             Boolean value = queryPermissionValue(sender, node);
             if (value != null) return value;

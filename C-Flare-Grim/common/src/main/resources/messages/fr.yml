@@ -1,5 +1,5 @@
 # \u00BB se traduit par » (double >>). Les interprétations diffèrent entre les normes ANSI et UTF-8... vous pouvez même voir ? en raison de cela
-prefix: "&bGrim &8\u00BB"
+prefix: "&#5C0010\u2726 <gradient:#800000:#E8294A><bold>C-Flare</bold></gradient> &#5C0010\u2726 &8\u00BB"
 
 alerts-enabled: "%prefix% &fAlertes activées"
 alerts-disabled: "%prefix% &fAlertes désactivées"
@@ -15,7 +15,7 @@ reload-failed: "%prefix% &cFailed to reload config."
 player-not-found: "%prefix% &cPlayer est ignoré ou hors ligne !"
 player-not-this-server: "%prefix% &cPlayer n'est pas sur ce serveur !"
 sender-not-found: "%prefix% &cVous ne pouvez pas utiliser cette commande si vous êtes exempté !"
-spectate-return: "<click:run_command:/grim stopspectating><hover:show_text:\"/grim stopspectating\">\n%prefix% &fClickez ici pour retourner à votre position d'origine\n</hover></click>"
+spectate-return: "<click:run_command:/cflare stopspectating><hover:show_text:\"/cflare stopspectating\">\n%prefix% &fClickez ici pour retourner à votre position d'origine\n</hover></click>"
 cannot-spectate-return: "%prefix% &cVous pouvez faire cela uniquement en étant en spectateur"
 cannot-run-on-self: "%prefix% &cVous ne pouvez pas utiliser cette commande sur vous-même !"
 upload-log: "%prefix% &fLe fichier de débogage a été téléversé vers : %url%"
@@ -42,39 +42,22 @@ webhook-test-failed: "Discord webhook test failed!"
 # %experimental%
 # %vl% - violations
 # %verbose% - Informations supplémentaires sur les vérifivations comme les écarts, toutes les vérifications n'ajoutent pas d'information
-alerts-format: "%prefix% &f%player% &ba échoué <hover:show_text:\"&b%check_name%%experimental%\n&8Description: &f%description%\">&f%check_name%%experimental%</hover> &f(x&c%vl%&f) &7%verbose%"
-alerts-format-proxy: "%prefix% &f[&cproxy&f] &f%player% &ba échoué <hover:show_text:\"&b%check_name%%experimental%\n&8Description: &f%description%\">&f%check_name%%experimental%</hover> &f(x&c%vl%&f) &7%verbose%"
+alerts-format: "%prefix% &f%player% &8\u00BB <hover:show_text:\"&#800000<bold>%check_name%%experimental%</bold> &8\u2022 %severity%<newline>&8Description: &f%description%<newline>&8----------------------<newline>&7Player: &f%player% &8| &7Ping: %ping_colored% &8| &7TPS: %tps_colored%<newline>&7Client: &f%brand_safe% &8(&f%version%&8)<newline>&7World: &f%world% &8@ &f%x% %y% %z% &8| &7Mode: &f%gamemode%<newline>&7Violations: &#A02030%vl% &8[%vl_bar%&8]<newline>&8----------------------<newline>&#A02030Click &7to spectate &f%player%\"><click:run_command:'/cflare spectate %player%'>&#800000<bold>%check_name%%experimental%</bold></click></hover> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
+alerts-format-proxy: "%prefix% &8[&#A02030proxy&8] &f%player% &8\u00BB &#800000<bold>%check_name%%experimental%</bold> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
 experimental-symbol: "*"
 
 profile:
     - "&7======================"
-    - "%prefix% &bProfil de &f%player%"
-    - "&bPing: &f%ping%"
-    - "&bVersion du client : &f%version%"
-    - "&bNature du client : &f%brand%"
-    - "&bSensibilité Horizontale : &f%h_sensitivity%%"
-    - "&bSensibilité Verticale : &f%v_sensitivity%%"
-    - "&bFastMath est activé : &f%fast_math%"
-    - "&7======================"
-help:
-    - "&7======================"
-    - "/grim alerts &f- &7Activer/Désactiver les alertes"
-    - "/grim brands &f- &7Toggle brands"
-    - "/grim profile <player> &f- &7Voir le profil du joueur"
-    - "/grim help &f- &7Afficher l'aide"
-    - "/grim debug <player> &f- &7Afficher les informations de débogage du joueur"
-    - "/grim perf &f- &7Afficher les informations de performance"
-    - "/grim reload &f- &7Recharger la configuration"
-    - "/grim spectate <player> &f- &7Regarder un joueur"
-    - "/grim verbose &f- &7Affiche chaqu'une de vos violations, sans tampons"
-    - "/grim log [0-255] &f- &7Téléverse un journal de débogage pour les indicateurs de prédiction"
-    - "/grim history <player> &f- &7Liste des sessions (les plus récentes en premier)"
-    - "/grim history <player> page <N> &f- &7Aller à la page N de la liste des sessions"
-    - "/grim history <player> session <N|latest> [-d] [-v] &f- &7Détail d'une session (violations les plus récentes en premier)"
-    - "/grim history <player> session <N|latest> page <N> [-d] [-v] &f- &7Détail d'une session, page N des violations"
+    - "%prefix% &#A02030Profil de &f%player%"
+    - "&#A02030Ping: &f%ping%"
+    - "&#A02030Version du client : &f%version%"
+    - "&#A02030Nature du client : &f%brand%"
+    - "&#A02030Sensibilité Horizontale : &f%h_sensitivity%%"
+    - "&#A02030Sensibilité Verticale : &f%v_sensitivity%%"
+    - "&#A02030FastMath est activé : &f%fast_math%"
     - "&7======================"
 
-# === /grim history ===
+# === /cflare history ===
 # UI d'historique basée sur les sessions. Toutes les lignes ci-dessous sont des
 # modèles MiniMessage configurables. Les hovers par défaut vivent dans les tags
 # inline <hover:show_text:'...'> et les clés de fragments de hover ci-dessous ;
@@ -88,7 +71,7 @@ grim-history-no-sessions: "%prefix% &7Pas d'historique de sessions pour &f%playe
 grim-history-session-not-found: "%prefix% &cSession &f%ordinal%&c introuvable pour &f%player%&c."
 
 # Liste des sessions — placeholders valides : %prefix% %player% %page% %max_pages%
-grim-history-header: "%prefix% &bAffichage de l'historique des sessions pour &f%player% &8[&f%page%&7/&f%max_pages%&8]"
+grim-history-header: "%prefix% &#A02030Affichage de l'historique des sessions pour &f%player% &8[&f%page%&7/&f%max_pages%&8]"
 # Ligne de résumé d'une session — placeholders valides :
 #   %prefix% %player% %ordinal% %grim_version% %server_name%
 #   %client_version% %client_brand% %duration% %timeago%
@@ -97,7 +80,7 @@ grim-history-header: "%prefix% &bAffichage de l'historique des sessions pour &f%
 # dont la connexion a disparu sans fermeture propre (crash serveur, kill -9,
 # RST de canal sans UserDisconnectEvent). Chaîne vide pour les sessions en
 # cours ou closes proprement.
-grim-history-session: "<hover:show_text:'&bSession &7%session_uuid%<newline>&7Cliquez ou exécutez &e%detail_command%<newline>&7pour afficher les détails de la session.'>%prefix% &8[&b%grim_version%&8] &8[&b%server_name%&8] &8[&b%client_version%&8] &bSession &f%ordinal%&b, durée &f%duration%&b, avec &c%violations%&b violations &8[&c%unique_checks%&8]%crashed_marker% &8(&7il y a %timeago%&8)</hover>"
+grim-history-session: "<hover:show_text:'&#A02030Session &7%session_uuid%<newline>&7Cliquez ou exécutez &e%detail_command%<newline>&7pour afficher les détails de la session.'>%prefix% &8[&#A02030%grim_version%&8] &8[&#A02030%server_name%&8] &8[&#A02030%client_version%&8] &#A02030Session &f%ordinal%&#A02030, durée &f%duration%&#A02030, avec &c%violations%&#A02030 violations &8[&c%unique_checks%&8]%crashed_marker% &8(&7il y a %timeago%&8)</hover>"
 
 # Marqueur en ligne substitué dans %crashed_marker% pour les sessions dont
 # closed_at == last_activity (c.-à-d. estampillées par le balayage de crash
@@ -110,27 +93,27 @@ grim-history-crashed-marker: " &8(&ccrash&8)"
 #   %prefix% %player% %ordinal% %grim_version% %server_name%
 #   %client_version% %client_brand% %duration% %timeago%
 #   %violations% %unique_checks% %bucket_size%
-grim-history-detail-header: "%prefix% &bDétail de la session &f%ordinal% &bde &f%player%&b :"
-grim-history-detail-meta1: "%prefix% &bGrim : &f%grim_version%&b, Serveur : &f%server_name%&b, Durée : &f%duration%&b, Date : &7il y a %timeago%"
-grim-history-detail-meta2: "%prefix% &bClient : &f%client_version%&b, Marque : &f%client_brand%"
-grim-history-detail-violations-header: "%prefix% &bViolations : &8(%violations% au total, %unique_checks% uniques)"
+grim-history-detail-header: "%prefix% &#A02030Détail de la session &f%ordinal% &#A02030de &f%player%&#A02030 :"
+grim-history-detail-meta1: "%prefix% &#A02030Grim : &f%grim_version%&#A02030, Serveur : &f%server_name%&#A02030, Durée : &f%duration%&#A02030, Date : &7il y a %timeago%"
+grim-history-detail-meta2: "%prefix% &#A02030Client : &f%client_version%&#A02030, Marque : &f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &#A02030Violations : &8(%violations% au total, %unique_checks% uniques)"
 grim-history-detail-empty: "%prefix% &7- (aucune)"
 # Ligne groupée (par défaut) — placeholders valides : %prefix% %offset% %checks_list%
 #   %bucket_start% %bucket_end% %bucket_hover_entries%
 #   %checks_list% est construite en joignant les entrées grim-history-check-count avec ", "
-grim-history-detail-group: "<hover:show_text:'&bViolations entre &f%bucket_start%–%bucket_end%&b :%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&b%offset%&8)</hover>"
-grim-history-detail-group-hover: "&bViolations entre &f%bucket_start%–%bucket_end%&b :%bucket_hover_entries%"
-grim-history-detail-group-hover-entry: "<newline>&8  %offset% &b%check%%description%%verbose%"
+grim-history-detail-group: "<hover:show_text:'&#A02030Violations entre &f%bucket_start%–%bucket_end%&#A02030 :%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&#A02030%offset%&8)</hover>"
+grim-history-detail-group-hover: "&#A02030Violations entre &f%bucket_start%–%bucket_end%&#A02030 :%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &#A02030%check%%description%%verbose%"
 grim-history-hover-description: " — &f%description%"
 grim-history-detail-group-hover-verbose: " — &7%verbose%"
 # Ligne de violation brute (--detailed) — placeholders valides :
 #   %prefix% %offset% %check% %description% %vl% %verbose%
-grim-history-detail-entry: "%prefix% &7- &f%check% &8(&b%offset%&8)&7 %verbose%"
-grim-history-detail-entry-hover: "&b%check%%description%<newline>&8@ %offset% — vl %vl%%verbose%"
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&#A02030%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&#A02030%check%%description%<newline>&8@ %offset% — vl %vl%%verbose%"
 grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
 # Format interne pour chaque check dans %checks_list% — placeholders valides : %check_name% %count%
 grim-history-check-count: "&f%check_name%&7 x&c%count%"
 
 # Marqueurs de schéma — voir le commentaire d'en-tête dans config.yml.
 config-flavor: V2
-config-version: 3
+config-version: 4

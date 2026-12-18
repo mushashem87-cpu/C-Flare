@@ -47,7 +47,7 @@ public class GrimLog implements BuildableCommand {
             urlConn.setRequestMethod("POST");
             urlConn.setConnectTimeout(CommonGrimArguments.URL_TIMEOUT.value());
             urlConn.setReadTimeout(CommonGrimArguments.URL_TIMEOUT.value());
-            urlConn.addRequestProperty("User-Agent", "GrimAC/" + GrimAPI.INSTANCE.getExternalAPI().getGrimVersion());
+            urlConn.addRequestProperty("User-Agent", "C-Flare/" + GrimAPI.INSTANCE.getExternalAPI().getGrimVersion());
             urlConn.addRequestProperty("Content-Type", type); // Not really yaml, but looks nicer than plaintext
             urlConn.setRequestProperty("Content-Length", Integer.toString(log.length()));
             try (OutputStream stream = urlConn.getOutputStream()) {
@@ -72,16 +72,16 @@ public class GrimLog implements BuildableCommand {
 
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
-        Command<Sender> command = commandManager.commandBuilder("grim", "grimac")
+        Command<Sender> command = commandManager.commandBuilder("cflare", "cf", "cflareac")
                 .literal("log", "logs")
-                .permission("grim.log")
+                .permission("cflare.log")
                 .required("flagId", IntegerParser.integerParser())
                 .handler(this::handleLog)
                 .manager(commandManager)
                 .build();
         commandManager
                 .command(command)
-                .command(commandManager.commandBuilder("gl").proxies(command));
+                .command(commandManager.commandBuilder("cfl").proxies(command));
     }
 
     private void handleLog(@NotNull CommandContext<Sender> context) {

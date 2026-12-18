@@ -4,8 +4,8 @@ webhook: ""
 # Установите значение `true`, чтобы обойти проверку формата URL Discord.
 # Это разрешает любой действительный HTTPS URL (полезно для прокси или Matrix forwarder).
 disable-webhook-validation: false
-embed-title: "**Grim Оповещение**"
-embed-color: "#00FFFF"
+embed-title: "**C-Flare Оповещение**"
+embed-color: "#800000"
 include-timestamp: true
 # Заменяет обратные кавычки (`) в значениях (например, в названиях клиентов), чтобы не нарушать форматирование текста в Discord.
 # Установите значение "`", чтобы отключить эту замену.

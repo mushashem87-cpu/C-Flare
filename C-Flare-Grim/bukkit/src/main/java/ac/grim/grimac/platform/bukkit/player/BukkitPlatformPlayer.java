@@ -68,12 +68,16 @@ public class BukkitPlatformPlayer extends BukkitGrimEntity implements PlatformPl
 
     @Override
     public boolean hasPermission(String s) {
-        return bukkitPlayer.hasPermission(s);
+        if (bukkitPlayer.hasPermission(s)) return true;
+        String legacy = ac.grim.grimac.utils.anticheat.CFlarePermissions.legacyTwin(s);
+        return legacy != null && bukkitPlayer.isPermissionSet(legacy) && bukkitPlayer.hasPermission(legacy);
     }
 
     @Override
     public boolean hasPermission(String s, boolean defaultIfUnset) {
-        return this.bukkitPlayer.hasPermission(new Permission(s, defaultIfUnset ? PermissionDefault.TRUE : PermissionDefault.FALSE));
+        if (this.bukkitPlayer.hasPermission(new Permission(s, defaultIfUnset ? PermissionDefault.TRUE : PermissionDefault.FALSE))) return true;
+        String legacy = ac.grim.grimac.utils.anticheat.CFlarePermissions.legacyTwin(s);
+        return legacy != null && this.bukkitPlayer.isPermissionSet(legacy) && this.bukkitPlayer.hasPermission(legacy);
     }
 
     @Override

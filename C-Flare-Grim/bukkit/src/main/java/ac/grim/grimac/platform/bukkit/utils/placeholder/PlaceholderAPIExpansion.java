@@ -18,7 +18,7 @@ public class PlaceholderAPIExpansion extends PlaceholderExpansion {
 
     @Override
     public @NotNull String getIdentifier() {
-        return "grim";
+        return "cflare";
     }
 
     public @NotNull String getAuthor() {
@@ -41,10 +41,10 @@ public class PlaceholderAPIExpansion extends PlaceholderExpansion {
         Set<String> variableReplacements = GrimAPI.INSTANCE.getExternalAPI().getVariableReplacements().keySet();
         ArrayList<String> placeholders = new ArrayList<>(staticReplacements.size() + variableReplacements.size());
         for (String s : staticReplacements) {
-            placeholders.add(s.equals("%grim_version%") ? s : "%grim_" + s.replace("%", "") + "%");
+            placeholders.add(s.equals("%grim_version%") ? "%cflare_version%" : "%cflare_" + s.replace("%", "") + "%");
         }
         for (String s : variableReplacements) {
-            placeholders.add(s.equals("%player%") ? "%grim_player%" : "%grim_player_" + s.replace("%", "") + "%");
+            placeholders.add(s.equals("%player%") ? "%cflare_player%" : "%cflare_player_" + s.replace("%", "") + "%");
         }
         return placeholders;
     }

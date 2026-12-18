@@ -197,10 +197,38 @@ positives on the owner's server (AutoMace jar + normal players) after each step.
    c) LAG GUARD: PunishmentManager.lagGuardBlocks: real punishment commands are held back while TPS < lag-guard.min-tps (15) or
       ping > lag-guard.max-ping (0=off). [alert]/[log]/[webhook]/[proxy] never held back. Keys in config.yml (defaults in code).
    - Tests: AimCombatTest (wrapDegrees), ExemptManagerTest.
+  STEP 6 DONE 2026-12-18 (written, NOT compiled; javac parse shows no syntax errors, symbols unverified - no deps offline):
+   REBRAND + NEW COMMAND SYSTEM (owner request: "change all commands and everything about grim/Cloud, legendary prefix,
+   new system, leave the checks alone, keep every feature"). Package stays `ac.grim.grimac`, check names/stableKeys untouched.
+   - COMMANDS: root is now `/cflare` (aliases `/cf`, `/cflareac`); `/gl` log alias became `/cfl`. All 21 command classes use
+     commandBuilder("cflare","cf","cflareac"). `/grim` and `/grimac` no longer exist.
+   - NEW: GrimHelp rewritten (code-driven, categories Alerts/Players/Moderation/System, only shows what the sender may use,
+     click = suggest command, hover = description + permission, bare `/cflare` opens it). New GrimInfo = `/cflare info`
+     (version, platform, TPS, tracked/exempt/muted counts, uptime). Old `help:` list in messages/*.yml removed.
+   - PERMISSIONS: every `grim.*` node -> `cflare.*` (commands, Check exempt/nosetback/nomodifypacket per check, join toggles,
+     bukkit/build.gradle.kts, FabricPermissionRegistrationManager, LuckPerms refresh filter). LEGACY BRIDGE: CFlarePermissions.legacyTwin()
+     + BukkitSenderFactory/BukkitPlatformPlayer/AbstractFabricSenderFactory also accept an explicitly granted `grim.x` for `cflare.x`.
+   - PLUGIN: plugin.yml name `C-Flare`, authors C-Flare + GrimAC (upstream); jar = `C-Flare-<version>.jar`; data folder
+     plugins/GrimAC is copied ONCE into plugins/C-Flare on first start (GrimACBukkitLoaderPlugin.migrateLegacyDataFolder).
+     PlaceholderAPI identifier `grim` -> `cflare`. Fabric mod ids/names intentionally unchanged (data-folder naming depends on them).
+   - PREFIX: legendary maroon gradient `✦ C-Flare ✦ »` (messages prefix + code defaults). Secondary colours `&b` -> `&#A02030`.
+     Discord embed title `**C-Flare Alert**`, colour #800000 (new installs only; existing discord.yml keeps its values).
+   - MESSAGES AUTO-UPDATE: messages config-version 4 + migration upgradeCFlareMessagesV4 (prefix/alerts-format(-proxy) replaced only
+     while untouched upstream or v3 default; "/grim " -> "/cflare " inside any custom text; untouched English v3 defaults recoloured).
+   - UPDATE CHECK: upstream checker compared with the official Grim server (wrong for a fork); `/cflare version` now only prints the
+     C-Flare version. Remote check removed on purpose.
+   - Test: CFlarePermissionsTest. README rewritten (commands, permissions, install).
+   - TODO owner: run the GitHub build, paste compiler errors back; verify `/cflare` on the test server; tune aim checks (still alert-only).
   NEXT (after step 4): punishment upgrade (tempban/ban/tempkick actions + escalation), then Mace checks,
   honeypot bot, alerts, ban screen.
   LIMITATION: the assistant's sandbox has no network, so Gradle cannot resolve dependencies there;
   the owner must run the build (Termux / GitHub Actions) and paste errors back.
+
+- Step 5 (done in code, NOT compiled): honeypot bot (HoneypotBot/HoneypotPackets/HoneypotMath), Mace A/B/C,
+  AutoClicker A/B (ClickTracker), built-in ban system (BanManager, BanScreen, GrimBan, BukkitBanListener, cflare.ban).
+  Pure logic tested (HoneypotMathTest, ClickStatsTest) with a JUnit shim; the rest is syntax-checked only.
+  Risk spot: all PacketEvents calls of the honeypot are in HoneypotPackets.java (constructor shapes from memory).
+  Ideas left: ban IP / offline ban by name, Fabric login enforcement, punishment escalation ladder, more Mace data from live play.
 
 ## Open questions / blockers
 - Need upstream `api` module from owner (or the original GitHub repo contents).
@@ -209,3 +237,22 @@ positives on the owner's server (AutoMace jar + normal players) after each step.
 ## Future ideas
 - Replay/evidence export per flag; Discord webhook with evidence.
 - Auto-tuned buffers per ping; ViaVersion-client specific exemptions audit.
+
+- Step 7 (Update 5, code written & merged into full repo zip, NOT Gradle-compiled offline):
+  Deep bytecode inspection of BOTH cheat jars ("By HitsOnly"):
+  * tempmod3.5.jar (automace): constructs class_2886 (USE_ITEM) with spoofed yaw/pitch, GCD-rounded math (0.6/0.2/0.15/8.0),
+    checks MACE, CHEST/elytra, Breach/Density enchants, fallDistance, auto-swaps and attacks.
+  * async-locator-1.0.3 (1).jar: SilentRot + PlrMoveMixin (tickMovement/sendMovementPackets) + KbInputMixin (move fix)
+    + InteractMixin + SlotSync + ping compensation, references WIND_CHARGE and ENDER_PEARL.
+  * CRITICAL FINDING: Grim ALREADY had BadPacketsJ (USE_ITEM rotation mismatch), buried under BadPackets 20:20 [alert]!
+  Changes added on top of update-4:
+  * punishments/en.yml: new SilentRotation group (BadPacketsJ, AimUseItem, AimSilent) at 1:1 [alert]; !BadPacketsJ excluded from BadPackets.
+  * AimUseItem: exact angular delta (deg) + held item name on 1.21+ USE_ITEM silent rotation spoof (>= 12 deg).
+  * AimSilent + SnapBackMath: upgraded with 1-tick snap-back (15 deg) AND 2-3 tick plateau-and-return (18 deg).
+  * AimEntropy + AimStats: Polar-style combat Shannon entropy, zero-pitch lock, and duplicate-delta analysis.
+  * SilentSwap: upgraded to catch 0-tick A->B->A, 1-tick delayed A->B->act->A, same-tick slot spam, and SlotSync duplicate packets.
+  * InventoryMoveB: click-while-moving burst detector complementing InventoryMoveA and MultiActionsC/D.
+  * MaceD: airborne/gliding swap->hit (<=1t)->return (<=2t) automated combo detector targeting AutoMace.
+  * ThreatShield v2: weights for all new checks + 1.35x cheat-family corroboration bonus (SILENT_ROT, INVMOVE, AUTO_MACE, COMBAT_AIM).
+  * Unit tests: expanded SnapBackMathTest, added AimStatsTest.
+  * Delivered both C-Flare-Full-v5.zip (complete merged repo) and C-Flare-update-5.zip (cumulative update).

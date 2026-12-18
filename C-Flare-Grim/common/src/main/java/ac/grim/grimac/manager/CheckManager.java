@@ -5,6 +5,22 @@ import ac.grim.grimac.api.AbstractCheck;
 import ac.grim.grimac.api.AbstractProcessor;
 import ac.grim.grimac.api.common.BasicReloadable;
 import ac.grim.grimac.checks.Check;
+import ac.grim.grimac.checks.impl.autoclicker.AutoClickerA;
+import ac.grim.grimac.checks.impl.autoclicker.AutoClickerB;
+import ac.grim.grimac.checks.impl.autoclicker.ClickTracker;
+import ac.grim.grimac.checks.impl.aim.AimEntropy;
+import ac.grim.grimac.checks.impl.aim.AimSilent;
+import ac.grim.grimac.checks.impl.aim.AimUseItem;
+import ac.grim.grimac.checks.impl.combat.AuraSwitch;
+import ac.grim.grimac.checks.impl.inventory.InventoryMoveA;
+import ac.grim.grimac.checks.impl.inventory.InventoryMoveB;
+import ac.grim.grimac.checks.impl.inventory.SilentSwap;
+import ac.grim.grimac.checks.impl.combat.HoneypotBot;
+import ac.grim.grimac.manager.shield.ThreatShield;
+import ac.grim.grimac.checks.impl.mace.MaceA;
+import ac.grim.grimac.checks.impl.mace.MaceB;
+import ac.grim.grimac.checks.impl.mace.MaceC;
+import ac.grim.grimac.checks.impl.mace.MaceD;
 import ac.grim.grimac.checks.impl.aim.AimDuplicateLook;
 import ac.grim.grimac.checks.impl.aim.AimGCD;
 import ac.grim.grimac.checks.impl.aim.AimRepeat;
@@ -179,6 +195,26 @@ public class CheckManager implements BasicReloadable {
                 .put(MultiInteractB.class, new MultiInteractB(player))
                 .put(SelfInteract.class, new SelfInteract(player))
                 .put(FastStab.class, new FastStab(player))
+                .put(HoneypotBot.class, new HoneypotBot(player))
+                .put(AuraSwitch.class, new AuraSwitch(player))
+                .put(AimSilent.class, new AimSilent(player))
+                .put(AimUseItem.class, new AimUseItem(player))
+                .put(AimEntropy.class, new AimEntropy(player))
+                .put(InventoryMoveA.class, new InventoryMoveA(player))
+                .put(InventoryMoveB.class, new InventoryMoveB(player))
+                .put(SilentSwap.class, new SilentSwap(player))
+                .put(ThreatShield.class, new ThreatShield(player))
+
+                // C-Flare mace
+                .put(MaceA.class, new MaceA(player))
+                .put(MaceB.class, new MaceB(player))
+                .put(MaceC.class, new MaceC(player))
+                .put(MaceD.class, new MaceD(player))
+
+                // C-Flare auto clicker (the tracker feeds the two checks, which are registered right after it)
+                .put(ClickTracker.class, new ClickTracker(player))
+                .put(AutoClickerA.class, new AutoClickerA(player))
+                .put(AutoClickerB.class, new AutoClickerB(player))
 
                 // crash
                 .put(CrashA.class, new CrashA(player))
@@ -487,9 +523,9 @@ public class CheckManager implements BasicReloadable {
         registerBuiltInVerboseTemplates();
 
         final String[] permissions = {
-                "grim.exempt.",
-                "grim.nosetback.",
-                "grim.nomodifypacket.",
+                "cflare.exempt.",
+                "cflare.nosetback.",
+                "cflare.nomodifypacket.",
         };
 
         for (final AbstractCheck check : checks) {

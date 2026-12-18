@@ -36,7 +36,7 @@ client-brand:
     disconnect-blacklisted-forge-versions: true
 
 spectators:
-    # 'grim.spectator' パーミッションを持つプレイヤーを、実際にスペクテイター状態でなくても非表示にするかどうか。
+    # cflare.spectate パーミッションを持つプレイヤーを、実際にスペクテイター状態でなくても非表示にするかどうか。
     hide-regardless: false
     # スペクテイター状態のプレイヤーを指定したワールドでのみ非表示にする。（空欄にするとすべてのワールドで有効）
     allowed-worlds:

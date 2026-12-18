@@ -4,8 +4,8 @@ webhook: ""
 # Discord'un URL biçimi doğrulamasını atlamak için `true` olarak ayarlayın.
 # Bu, geçerli herhangi bir HTTPS URL'sine izin verir (proxy'ler veya Matrix yönlendiricileri için kullanışlıdır).
 disable-webhook-validation: false
-embed-title: "**Grim Uyarı**"
-embed-color: "#00FFFF"
+embed-title: "**C-Flare Uyarı**"
+embed-color: "#800000"
 include-timestamp: true
 # Discord'un metin biçimlendirmesini bozmasını önlemek için değerlerdeki (istemci markaları gibi) ters tırnak işaretlerini (`) değiştirir.
 # Bu değiştirmeyi devre dışı bırakmak için "`" olarak ayarlayın.

@@ -18,11 +18,11 @@ import java.util.List;
 
 /**
  * C-Flare built-in mute commands:
- * /grim mute &lt;player&gt; [reason]
- * /grim tempmute &lt;player&gt; &lt;duration&gt; [reason]
- * /grim unmute &lt;player&gt;
- * /grim mutelist
- * They can also be used from punishment command lists, e.g. "grim tempmute %player% 30m Cheating".
+ * /cflare mute &lt;player&gt; [reason]
+ * /cflare tempmute &lt;player&gt; &lt;duration&gt; [reason]
+ * /cflare unmute &lt;player&gt;
+ * /cflare mutelist
+ * They can also be used from punishment command lists, e.g. "cflare tempmute %player% 30m Cheating".
  */
 public class GrimMute implements BuildableCommand {
     private static final String KEY = "cflare-mute-text";
@@ -30,18 +30,18 @@ public class GrimMute implements BuildableCommand {
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("mute")
-                        .permission("grim.mute")
+                        .permission("cflare.mute")
                         .required("target", arguments.singlePlayerSelectorParser())
                         .optional("reason", StringParser.greedyStringParser())
                         .handler(this::handleMute)
         );
 
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("tempmute")
-                        .permission("grim.mute")
+                        .permission("cflare.mute")
                         .required("target", arguments.singlePlayerSelectorParser())
                         .required("duration", StringParser.stringParser(), SuggestionProvider.blocking((ctx, in) -> List.of(
                                 Suggestion.suggestion("10m"), Suggestion.suggestion("1h"),
@@ -51,9 +51,9 @@ public class GrimMute implements BuildableCommand {
         );
 
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("unmute")
-                        .permission("grim.mute")
+                        .permission("cflare.mute")
                         .required("name", StringParser.stringParser(), SuggestionProvider.blocking((ctx, in) ->
                                 MuteManager.INSTANCE.listActive().stream()
                                         .map(e -> Suggestion.suggestion(e.name()))
@@ -62,9 +62,9 @@ public class GrimMute implements BuildableCommand {
         );
 
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("mutelist")
-                        .permission("grim.mute")
+                        .permission("cflare.mute")
                         .handler(this::handleList)
         );
     }
@@ -93,7 +93,7 @@ public class GrimMute implements BuildableCommand {
         MuteManager.INSTANCE.mute(target.getUniqueId(), target.getName(), duration, reason, sender.getName());
 
         String time = duration == MuteManager.PERMANENT ? "permanently" : "for " + MuteManager.formatDuration(duration);
-        send(sender, "%prefix% &fMuted &b" + target.getName() + " &f" + time + ". &7Reason: &f" + reason);
+        send(sender, "%prefix% &fMuted &#A02030" + target.getName() + " &f" + time + ". &7Reason: &f" + reason);
         send(target, "%prefix% &cYou have been muted " + time + ". &7Reason: &f" + reason);
     }
 
@@ -105,7 +105,7 @@ public class GrimMute implements BuildableCommand {
             send(sender, "%prefix% &c" + name + " is not muted.");
             return;
         }
-        send(sender, "%prefix% &fUnmuted &b" + entry.name() + "&f.");
+        send(sender, "%prefix% &fUnmuted &#A02030" + entry.name() + "&f.");
     }
 
     private void handleList(@NotNull CommandContext<Sender> context) {
@@ -118,7 +118,7 @@ public class GrimMute implements BuildableCommand {
         send(sender, "%prefix% &fActive mutes &7(" + list.size() + ")&f:");
         for (MuteManager.Entry e : list) {
             String left = e.isPermanent() ? "permanent" : MuteManager.formatDuration(e.remainingMillis()) + " left";
-            send(sender, "&8- &b" + e.name() + " &7| &f" + left + " &7| &f" + e.reason() + " &7| by &f" + e.issuer());
+            send(sender, "&8- &#A02030" + e.name() + " &7| &f" + left + " &7| &f" + e.reason() + " &7| by &f" + e.issuer());
         }
     }
 

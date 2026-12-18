@@ -15,9 +15,9 @@ public class GrimTestWebhook implements BuildableCommand {
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("testwebhook")
-                        .permission("grim.testwebhook")
+                        .permission("cflare.testwebhook")
                         .handler(this::handleTestWebhook)
         );
     }

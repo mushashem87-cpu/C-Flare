@@ -4,6 +4,7 @@ import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.platform.api.sender.Sender;
 import ac.grim.grimac.platform.api.sender.SenderFactory;
 import ac.grim.grimac.platform.bukkit.GrimACBukkitLoaderPlugin;
+import ac.grim.grimac.utils.anticheat.CFlarePermissions;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.platform.bukkit.BukkitAudiences;
 import net.kyori.adventure.text.Component;
@@ -58,12 +59,16 @@ public class BukkitSenderFactory extends SenderFactory<CommandSender> implements
 
     @Override
     protected boolean hasPermission(CommandSender sender, String node) {
-        return sender.hasPermission(node);
+        if (sender.hasPermission(node)) return true;
+        String legacy = CFlarePermissions.legacyTwin(node);
+        return legacy != null && sender.isPermissionSet(legacy) && sender.hasPermission(legacy);
     }
 
     @Override
     protected boolean hasPermission(CommandSender sender, String node, boolean defaultIfUnset) {
-        return sender.hasPermission(new Permission(node, defaultIfUnset ? PermissionDefault.TRUE : PermissionDefault.FALSE));
+        if (sender.hasPermission(new Permission(node, defaultIfUnset ? PermissionDefault.TRUE : PermissionDefault.FALSE))) return true;
+        String legacy = CFlarePermissions.legacyTwin(node);
+        return legacy != null && sender.isPermissionSet(legacy) && sender.hasPermission(legacy);
     }
 
     @Override

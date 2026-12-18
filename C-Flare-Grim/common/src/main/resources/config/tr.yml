@@ -34,7 +34,7 @@ client-brand:
     disconnect-blacklisted-forge-versions: true
 
 spectators:
-    # Seyirciler aktif olarak izliyor olsalar bile, grim.spectator iznine sahip tüm seyircileri gizle
+    # Seyirciler aktif olarak izliyor olsalar bile, cflare.spectate iznine sahip tüm seyircileri gizle
     hide-regardless: false
     # Sadece bu dünyalarda seyircileri gizleyecek, tüm dünyalara izin vermek için boş bırakın
     allowed-worlds:

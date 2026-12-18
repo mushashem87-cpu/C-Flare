@@ -14,9 +14,9 @@ public class GrimReload implements BuildableCommand {
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("reload")
-                        .permission("grim.reload")
+                        .permission("cflare.reload")
                         .handler(this::handleReload)
         );
     }

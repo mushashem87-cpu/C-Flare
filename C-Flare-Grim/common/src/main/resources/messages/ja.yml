@@ -1,5 +1,5 @@
 # \u00BB は » (二重 >>)です。ANSI と UTF-8 はこれを異なる方法で解釈します... 場合によっては ? と表示されることがあります。
-prefix: "&bGrim &8\u00BB"
+prefix: "&#5C0010\u2726 <gradient:#800000:#E8294A><bold>C-Flare</bold></gradient> &#5C0010\u2726 &8\u00BB"
 
 alerts-enabled: "%prefix% &fアラートが有効になりました"
 alerts-disabled: "%prefix% &fアラートが無効になりました"
@@ -39,39 +39,22 @@ webhook-test-failed: "Discord webhook test failed!"
 # %experimental%
 # %vl% - 違反回数
 # %verbose% - チェックからの追加情報（全てのチェックが情報を追加するわけではありません）
-alerts-format: "%prefix% &f%player% が <hover:show_text:\"&b%check_name%%experimental%\n&8説明: &f%description%\">&b%check_name%%experimental%</hover> &fに失敗しました (x&c%vl%&f) &7%verbose%"
-alerts-format-proxy: "%prefix% &f[&cプロキシ&f] &f%player% が <hover:show_text:\"&b%check_name%%experimental%\n&8説明: &f%description%\">&b%check_name%%experimental%</hover> &fに失敗しました (x&c%vl%&f) &7%verbose%"
+alerts-format: "%prefix% &f%player% &8\u00BB <hover:show_text:\"&#800000<bold>%check_name%%experimental%</bold> &8\u2022 %severity%<newline>&8Description: &f%description%<newline>&8----------------------<newline>&7Player: &f%player% &8| &7Ping: %ping_colored% &8| &7TPS: %tps_colored%<newline>&7Client: &f%brand_safe% &8(&f%version%&8)<newline>&7World: &f%world% &8@ &f%x% %y% %z% &8| &7Mode: &f%gamemode%<newline>&7Violations: &#A02030%vl% &8[%vl_bar%&8]<newline>&8----------------------<newline>&#A02030Click &7to spectate &f%player%\"><click:run_command:'/cflare spectate %player%'>&#800000<bold>%check_name%%experimental%</bold></click></hover> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
+alerts-format-proxy: "%prefix% &8[&#A02030proxy&8] &f%player% &8\u00BB &#800000<bold>%check_name%%experimental%</bold> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
 experimental-symbol: "*"
 
 profile:
     - "&7======================"
-    - "%prefix% &b%player% のプロファイル"
-    - "&bPing: &f%ping%"
-    - "&bバージョン: &f%version%"
-    - "&bクライアントブランド: &f%brand%"
-    - "&b水平感度: &f%h_sensitivity%%"
-    - "&b垂直感度: &f%v_sensitivity%%"
-    - "&bFastMath 有効: &f%fast_math%"
-    - "&7======================"
-help:
-    - "&7======================"
-    - "/grim alerts &f- &7アラートを切り替えます"
-    - "/grim brands &f- &7Toggle brands"
-    - "/grim profile <player> &f- &7プレイヤー情報を表示します"
-    - "/grim help &f- &7このヘルプメッセージを表示します"
-    - "/grim debug <player> &f- &7開発者用の予測出力を表示します"
-    - "/grim perf &f- &7開発者用のパフォーマンス (ms/予測)"
-    - "/grim reload &f- &7設定をリロードします"
-    - "/grim spectate <player> &f- &7プレイヤーを観戦します"
-    - "/grim verbose &f- &7全てのフラグをバッファなしで表示します"
-    - "/grim log [0-255] &f- &7予測フラグのデバッグログをアップロードします"
-    - "/grim history <player> &f- &7セッション一覧（新しい順）"
-    - "/grim history <player> page <N> &f- &7セッション一覧の N ページ目へ移動"
-    - "/grim history <player> session <N|latest> [-d] [-v] &f- &7セッション詳細（新しい違反順）"
-    - "/grim history <player> session <N|latest> page <N> [-d] [-v] &f- &7セッション詳細の違反 N ページ目"
+    - "%prefix% &#A02030%player% のプロファイル"
+    - "&#A02030Ping: &f%ping%"
+    - "&#A02030バージョン: &f%version%"
+    - "&#A02030クライアントブランド: &f%brand%"
+    - "&#A02030水平感度: &f%h_sensitivity%%"
+    - "&#A02030垂直感度: &f%v_sensitivity%%"
+    - "&#A02030FastMath 有効: &f%fast_math%"
     - "&7======================"
 
-# === /grim history ===
+# === /cflare history ===
 # セッション単位の履歴 UI です。下記すべての行は設定可能な MiniMessage
 # テンプレートです。既定のホバーはインラインの <hover:show_text:'...'> タグと
 # 下記のホバー断片キーにあります。インラインホバーを消すとレンダラーの
@@ -85,7 +68,7 @@ grim-history-no-sessions: "%prefix% &7&f%player% &7のセッション履歴は�
 grim-history-session-not-found: "%prefix% &c&f%player% &cの第 &f%ordinal% &c回セッションが見つかりません。"
 
 # セッション一覧 — 有効なプレースホルダ: %prefix% %player% %page% %max_pages%
-grim-history-header: "%prefix% &b&f%player% &bのセッション履歴 &8[&f%page%&7/&f%max_pages%&8]"
+grim-history-header: "%prefix% &#A02030&f%player% &#A02030のセッション履歴 &8[&f%page%&7/&f%max_pages%&8]"
 # セッション概要行 — 有効なプレースホルダ:
 #   %prefix% %player% %ordinal% %grim_version% %server_name%
 #   %client_version% %client_brand% %duration% %timeago%
@@ -94,7 +77,7 @@ grim-history-header: "%prefix% &b&f%player% &bのセッション履歴 &8[&f%pag
 # 接続が正常終了せずに失われたセッションでは %crashed_marker% が
 # grim-history-crashed-marker に展開されます。継続中／正常終了したセッションでは
 # 空文字列になります。
-grim-history-session: "<hover:show_text:'&bセッション &7%session_uuid%<newline>&7クリックするか &e%detail_command% &7を実行<newline>&7してセッション詳細を表示します。'>%prefix% &8[&b%grim_version%&8] &8[&b%server_name%&8] &8[&b%client_version%&8] &b第 &f%ordinal% &b回セッション、時間 &f%duration%&b、違反 &c%violations%&b 件 &8[&c%unique_checks%&8]%crashed_marker% &8(&7%timeago% 前&8)</hover>"
+grim-history-session: "<hover:show_text:'&#A02030セッション &7%session_uuid%<newline>&7クリックするか &e%detail_command% &7を実行<newline>&7してセッション詳細を表示します。'>%prefix% &8[&#A02030%grim_version%&8] &8[&#A02030%server_name%&8] &8[&#A02030%client_version%&8] &#A02030第 &f%ordinal% &#A02030回セッション、時間 &f%duration%&#A02030、違反 &c%violations%&#A02030 件 &8[&c%unique_checks%&8]%crashed_marker% &8(&7%timeago% 前&8)</hover>"
 
 # closed_at == last_activity のセッション（つまり次回起動時のクラッシュ掃引で
 # スタンプされ、切断パスを通っていない行）に対して %crashed_marker% に
@@ -106,27 +89,27 @@ grim-history-crashed-marker: " &8(&cクラッシュ&8)"
 #   %prefix% %player% %ordinal% %grim_version% %server_name%
 #   %client_version% %client_brand% %duration% %timeago%
 #   %violations% %unique_checks% %bucket_size%
-grim-history-detail-header: "%prefix% &b&f%player% &bの第 &f%ordinal% &b回セッションの詳細："
-grim-history-detail-meta1: "%prefix% &bGrim: &f%grim_version%&b, サーバー: &f%server_name%&b, 時間: &f%duration%&b, 日時: &7%timeago% 前"
-grim-history-detail-meta2: "%prefix% &bクライアント: &f%client_version%&b, ブランド: &f%client_brand%"
-grim-history-detail-violations-header: "%prefix% &b違反: &8(合計 %violations% 件、ユニーク %unique_checks% 件)"
+grim-history-detail-header: "%prefix% &#A02030&f%player% &#A02030の第 &f%ordinal% &#A02030回セッションの詳細："
+grim-history-detail-meta1: "%prefix% &#A02030C-Flare: &f%grim_version%&#A02030, サーバー: &f%server_name%&#A02030, 時間: &f%duration%&#A02030, 日時: &7%timeago% 前"
+grim-history-detail-meta2: "%prefix% &#A02030クライアント: &f%client_version%&#A02030, ブランド: &f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &#A02030違反: &8(合計 %violations% 件、ユニーク %unique_checks% 件)"
 grim-history-detail-empty: "%prefix% &7- (なし)"
 # グループ化された行（デフォルト） — 有効なプレースホルダ: %prefix% %offset% %checks_list%
 #   %bucket_start% %bucket_end% %bucket_hover_entries%
 #   %checks_list% は grim-history-check-count の項目を ", " で連結したものです
-grim-history-detail-group: "<hover:show_text:'&b%bucket_start%–%bucket_end% の違反:%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&b%offset%&8)</hover>"
-grim-history-detail-group-hover: "&b%bucket_start%–%bucket_end% の違反:%bucket_hover_entries%"
-grim-history-detail-group-hover-entry: "<newline>&8  %offset% &b%check%%description%%verbose%"
+grim-history-detail-group: "<hover:show_text:'&#A02030%bucket_start%–%bucket_end% の違反:%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&#A02030%offset%&8)</hover>"
+grim-history-detail-group-hover: "&#A02030%bucket_start%–%bucket_end% の違反:%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &#A02030%check%%description%%verbose%"
 grim-history-hover-description: " — &f%description%"
 grim-history-detail-group-hover-verbose: " — &7%verbose%"
 # 単一の生違反行（--detailed） — 有効なプレースホルダ:
 #   %prefix% %offset% %check% %description% %vl% %verbose%
-grim-history-detail-entry: "%prefix% &7- &f%check% &8(&b%offset%&8)&7 %verbose%"
-grim-history-detail-entry-hover: "&b%check%%description%<newline>&8@ %offset% — vl %vl%%verbose%"
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&#A02030%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&#A02030%check%%description%<newline>&8@ %offset% — vl %vl%%verbose%"
 grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
 # %checks_list% の各チェック項目の内部書式 — 有効なプレースホルダ: %check_name% %count%
 grim-history-check-count: "&f%check_name%&7 x&c%count%"
 
 # スキーマ用マーカー — config.yml のヘッダーコメントを参照。
 config-flavor: V2
-config-version: 3
+config-version: 4

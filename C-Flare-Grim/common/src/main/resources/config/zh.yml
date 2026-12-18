@@ -35,7 +35,7 @@ client-brand:
     disconnect-blacklisted-forge-versions: true
 
 spectators:
-    # 将拥有 grim.spectator 权限的人进行隐藏,不管他是否在观察玩家
+    # 将拥有 cflare.spectate 权限的人进行隐藏,不管他是否在观察玩家
     hide-regardless: false
     # 观察者在这些世界不会隐藏
     allowed-worlds:

@@ -55,13 +55,13 @@ import java.util.regex.PatternSyntaxException;
 
 /**
  * <pre>
- *   /grim history &lt;target&gt;                                 → list, page 1
- *   /grim history &lt;target&gt; page &lt;P&gt;                          → list, page P
- *   /grim history &lt;target&gt; session                          → help menu
- *   /grim history &lt;target&gt; session &lt;N|latest&gt; [-d] [-v]     → detail
- *   /grim history &lt;target&gt; session &lt;N|latest&gt; page &lt;P&gt; [-d] [-v]
- *   /grim history player &lt;target&gt; ...                       → disambiguated form
- *   /grim history repair check-ids                           → in-place repair
+ *   /cflare history &lt;target&gt;                                 → list, page 1
+ *   /cflare history &lt;target&gt; page &lt;P&gt;                          → list, page P
+ *   /cflare history &lt;target&gt; session                          → help menu
+ *   /cflare history &lt;target&gt; session &lt;N|latest&gt; [-d] [-v]     → detail
+ *   /cflare history &lt;target&gt; session &lt;N|latest&gt; page &lt;P&gt; [-d] [-v]
+ *   /cflare history player &lt;target&gt; ...                       → disambiguated form
+ *   /cflare history repair check-ids                           → in-place repair
  * </pre>
  * {@code latest} / {@code last} / {@code l} alias the most-recent session.
  * Flags: {@code -d} raw rows, {@code -v} inline verbose, {@code --name} /
@@ -81,11 +81,11 @@ public class GrimHistory implements BuildableCommand {
         SuggestionProvider<Sender> targetSuggestions = targetSuggestions(arguments);
 
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("history", "hist")
                         .literal("repair")
                         .literal("check-ids")
-                        .permission("grim.history.repair")
+                        .permission("cflare.history.repair")
                         .handler(this::handleRepairCheckIds)
         );
 
@@ -110,9 +110,9 @@ public class GrimHistory implements BuildableCommand {
             SuggestionProvider<Sender> violationPageSuggestions) {
         // Fresh builder per branch — reusing one cross-pollinates siblings.
         java.util.function.Supplier<Command.Builder<Sender>> base = () -> {
-            Command.Builder<Sender> b = commandManager.commandBuilder("grim", "grimac")
+            Command.Builder<Sender> b = commandManager.commandBuilder("cflare", "cf", "cflareac")
                     .literal("history", "hist")
-                    .permission("grim.history");
+                    .permission("cflare.history");
             if (withPlayerLiteral) b = b.literal("player");
             // Brigadier's word parser rejects valid offline-mode names such as "*_Easy".
             // QUOTED keeps ordinary names unchanged while allowing those names to be entered
@@ -244,7 +244,7 @@ public class GrimHistory implements BuildableCommand {
         });
     }
 
-    /** Prints usage for {@code /grim history <target> session} without an ordinal. */
+    /** Prints usage for {@code /cflare history <target> session} without an ordinal. */
     private void handleSessionHelp(CommandContext<Sender> ctx, boolean viaPlayer) {
         Sender sender = ctx.sender();
         String target = ctx.get("target");
@@ -252,7 +252,7 @@ public class GrimHistory implements BuildableCommand {
         // dispatch on the same branch — a target that needed the 'player'
         // escape hatch (e.g. someone named 'repair') would route through
         // the wrong literal if the help printed the bare form.
-        String addressPrefix = "/grim history " + (viaPlayer ? "player " : "");
+        String addressPrefix = "/cflare history " + (viaPlayer ? "player " : "");
         sender.sendMessage(Component.text()
                 .append(Component.text(addressPrefix, NamedTextColor.GRAY))
                 .append(Component.text(target, NamedTextColor.WHITE))
@@ -533,7 +533,7 @@ public class GrimHistory implements BuildableCommand {
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             runOnGlobalThread(() -> logBoth(sender, Component.text("Repair failed: " + e.getMessage(), NamedTextColor.RED)));
-            LogUtil.error("v1 check-id repair failed via /grim history repair check-ids", e);
+            LogUtil.error("v1 check-id repair failed via /cflare history repair check-ids", e);
         }
     }
 

@@ -34,7 +34,7 @@ client-brand:
     disconnect-blacklisted-forge-versions: true
 
 spectators:
-    # Verberg alle toeschouwers met de grim.spectator-toestemming, ongeacht of ze daadwerkelijk actief toeschouwer zijn
+    # Verberg alle toeschouwers met de cflare.spectate-toestemming, ongeacht of ze daadwerkelijk actief toeschouwer zijn
     hide-regardless: false
     # Maakt toeschouwers alleen verborgen in deze werelden, houdt leeg om alle werelden toe te laten
     allowed-worlds:

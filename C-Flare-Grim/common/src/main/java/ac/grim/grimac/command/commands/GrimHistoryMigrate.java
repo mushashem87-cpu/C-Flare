@@ -27,10 +27,10 @@ public class GrimHistoryMigrate implements BuildableCommand {
     @Override
     public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
         commandManager.command(
-                commandManager.commandBuilder("grim", "grimac")
+                commandManager.commandBuilder("cflare", "cf", "cflareac")
                         .literal("history")
                         .literal("migrate")
-                        .permission("grim.history.migrate")
+                        .permission("cflare.history.migrate")
                         .flag(commandManager.flagBuilder("delete")
                                 .withDescription(org.incendo.cloud.description.Description.of(
                                         "Verify every imported row and remove the legacy tables")))
@@ -101,7 +101,7 @@ public class GrimHistoryMigrate implements BuildableCommand {
                             : "Legacy tables retained."), NamedTextColor.GREEN));
         } catch (BackendException | RuntimeException e) {
             logBoth(sender, Component.text("Migration failed. " + e.getMessage(), NamedTextColor.RED));
-            LogUtil.error("Legacy migration failed via /grim history migrate", e);
+            LogUtil.error("Legacy migration failed via /cflare history migrate", e);
         }
     }
 
