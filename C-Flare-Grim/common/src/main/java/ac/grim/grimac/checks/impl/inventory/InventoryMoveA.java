@@ -11,18 +11,18 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 
 /**
- * Inventory move, session based. MultiActionsC only looks at the exact tick of a click, so a mod that releases its
- * keys for that single tick (or only moves BETWEEN clicks) slips through. This check opens a "session" at the first
- * inventory click and keeps it until the window is closed (or 10 s without a click). Every tick inside the session
- * in which the player is sprinting or holding a movement key counts; four such ticks flag.
- * Opening an inventory releases all keys in vanilla, so after a short grace period a real player never moves.
+ * Active Inventory Move blocker (session based).
+ * <p>
+ * Opens a session at the first CLICK_WINDOW and keeps it until CLOSE_WINDOW. Whenever the player moves or sprints
+ * inside the session (after a short 2-tick grace period), this check flags, cancels clicks, AND executes a setback
+ * to physically stop the player from walking with an inventory open.
  */
 @CheckData(name = "InventoryMoveA", stableKey = "cflare.inventory.move_session",
-        description = "Moved or sprinted between inventory clicks", decay = 0.02)
+        description = "Moved or sprinted while inventory was open", decay = 0.02)
 public class InventoryMoveA extends Check implements PacketReceiveListener {
-    private static final int GRACE_TICKS = 4;
+    private static final int GRACE_TICKS = 2;
     private static final int SESSION_TIMEOUT_TICKS = 200;
-    private static final int TICKS_TO_FLAG = 4;
+    private static final int TICKS_TO_FLAG = 2;
 
     private long tick = 0L;
     private boolean active = false;
@@ -42,13 +42,21 @@ public class InventoryMoveA extends Check implements PacketReceiveListener {
             tick++;
             if (active) evaluate();
         } else if (type == PacketType.Play.Client.CLICK_WINDOW) {
-            if (player.serverOpenedInventoryThisTick) return;
+            if (player.serverOpenedInventoryThisTick || player.disableGrim) return;
             if (!active) {
                 active = true;
                 startTick = tick;
                 badTicks = 0;
             }
             lastClickTick = tick;
+
+            if (MultiActionsC.isVerboseSprinting(player) || MultiActionsC.isVerboseInput(player)) {
+                if (shouldModifyPackets()) {
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                    player.getSetbackTeleportUtil().executeNonSimulatingSetback();
+                }
+            }
         } else if (type == PacketType.Play.Client.CLOSE_WINDOW) {
             active = false;
             badTicks = 0;
@@ -67,11 +75,15 @@ public class InventoryMoveA extends Check implements PacketReceiveListener {
         if (moving) {
             badTicks++;
             if (badTicks >= TICKS_TO_FLAG) {
-                flag("sprint=" + player.isSprinting + " ticks=" + badTicks + " since=" + (tick - startTick));
+                if (flag("sprint=" + player.isSprinting + " ticks=" + badTicks + " since=" + (tick - startTick))) {
+                    if (shouldModifyPackets()) {
+                        player.getSetbackTeleportUtil().executeNonSimulatingSetback();
+                    }
+                }
                 badTicks = 0;
             }
         } else if (badTicks > 0 && (tick & 1L) == 0L) {
-            badTicks--; // stopped moving: let the counter drain slowly
+            badTicks--;
         }
     }
 }

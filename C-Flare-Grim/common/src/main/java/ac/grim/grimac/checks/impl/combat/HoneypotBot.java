@@ -39,7 +39,7 @@ import java.util.concurrent.ThreadLocalRandom;
         description = "Attacked a hidden bot that no normal client can aim at")
 public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     private static final int HIST = 8;
-    private static final int WARMUP_TICKS = 100;
+    private static final int WARMUP_TICKS = 20;
     private static final double BASE_EYE = 1.62;
 
     // config
@@ -107,7 +107,7 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
 
         // a real player was hit: this is the combat that arms the trap
         PacketEntity entity = player.compensatedEntities.entityMap.get(target);
-        if (entity != null && entity.getType() == EntityTypes.PLAYER && target != player.entityID) {
+        if (entity != null && target != player.entityID) {
             lastPlayerHit = System.currentTimeMillis();
         }
     }
@@ -145,7 +145,7 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     private boolean wantsBot() {
         if (!enabled || !isEnabled() || ticks < WARMUP_TICKS) return false;
         if (player.disableGrim || player.inVehicle() || player.isFlying || player.isGliding) return false;
-        if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return false;
+        if (player.gamemode == GameMode.SPECTATOR) return false;
         if (player.getSetbackTeleportUtil().shouldBlockMovement()) return false;
         return System.currentTimeMillis() - lastPlayerHit <= combatMs;
     }

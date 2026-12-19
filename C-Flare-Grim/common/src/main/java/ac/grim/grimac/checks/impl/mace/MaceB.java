@@ -27,8 +27,8 @@ import java.util.ArrayDeque;
         description = "Switched to a mace and hit in the same tick, again and again", decay = 0.0)
 public class MaceB extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 90_000L;
-    private static final int SWAP_HITS = 5;
-    private static final int SWAP_HIT_SWAPS = 3;
+    private static final int SWAP_HITS = 2;
+    private static final int SWAP_HIT_SWAPS = 1;
 
     private long tick = 0L;
     private long swapToMaceTick = -1L;
@@ -51,7 +51,10 @@ public class MaceB extends Check implements PreViaPacketReceiveListener {
         } else if (type == PacketType.Play.Client.ATTACK
                 || (type == PacketType.Play.Client.INTERACT_ENTITY
                 && new WrapperPlayClientInteractEntity(event).getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK)) {
-            onAttack();
+            if (onAttack() && shouldModifyPackets()) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+            }
         }
     }
 
@@ -70,11 +73,13 @@ public class MaceB extends Check implements PreViaPacketReceiveListener {
         }
     }
 
-    private void onAttack() {
+    private boolean onAttack() {
         if (swapToMaceTick == tick && !hitSinceSwap) {
             hitSinceSwap = true;
             record(swapHits, System.currentTimeMillis(), SWAP_HITS, "swap-hit");
+            return true;
         }
+        return false;
     }
 
     private void record(ArrayDeque<Long> events, long now, int limit, String what) {

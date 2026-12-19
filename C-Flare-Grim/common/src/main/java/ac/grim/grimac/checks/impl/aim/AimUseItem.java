@@ -13,17 +13,15 @@ import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUseItem;
 
 /**
- * Direct detector for spoofed yaw/pitch inside USE_ITEM packets (1.21+).
+ * Active detector + blocker for spoofed yaw/pitch inside USE_ITEM packets (1.21+).
  * <p>
- * Both HitsOnly-style AutoMace and disguised Silent-Rotation Locator mods inject fake (yaw, pitch) angles into
- * {@code USE_ITEM} (for wind charges, ender pearls, shields, etc.) without matching the client's movement rotation.
- * Grim's BadPacketsJ already detects the exact mismatch, but was buried under 20 VL. This check adds angular
- * evidence (delta degrees + held item name) and fires immediately on severe spoofs (>= 12 deg divergence).
+ * Blocks spoofed pearl-catch, wind-charge, and AutoMace USE_ITEM packets immediately when the embedded rotation
+ * diverges sharply (>= 10 deg) from the player's actual camera rotation.
  */
 @CheckData(name = "AimUseItem", stableKey = "cflare.aim.use_item_spoof",
         description = "USE_ITEM packet carried a silent rotation that diverged sharply from camera rotation", decay = 0.0)
 public class AimUseItem extends Check implements PacketReceiveListener {
-    private static final double SEVERE_ANGLE_DEG = 12.0;
+    private static final double SEVERE_ANGLE_DEG = 10.0;
 
     private boolean pending = false;
     private float useYaw = 0.0f;
@@ -56,7 +54,21 @@ public class AimUseItem extends Check implements PacketReceiveListener {
             if (pending) {
                 double diff = SnapBackMath.angularDistance(useYaw, usePitch, yaw, pitch);
                 if (diff >= SEVERE_ANGLE_DEG) {
-                    flag("seq-mismatch diff=" + Math.round(diff * 10.0) / 10.0 + " item=" + heldItem);
+                    if (flag("seq-mismatch diff=" + Math.round(diff * 10.0) / 10.0 + " item=" + heldItem) && shouldModifyPackets()) {
+                        event.setCancelled(true);
+                        player.onPacketCancel();
+                    }
+                }
+            } else {
+                // Immediate pre-tick check against last known movement rotation
+                double instantDiff = SnapBackMath.angularDistance(yaw, pitch, player.yaw, player.pitch);
+                if (instantDiff >= 25.0) {
+                    String itemKey = player.inventory.getHeldItem().getType().getName().getKey();
+                    if (flag("instant-spoof diff=" + Math.round(instantDiff * 10.0) / 10.0 + " item=" + itemKey) && shouldModifyPackets()) {
+                        event.setCancelled(true);
+                        player.onPacketCancel();
+                        return;
+                    }
                 }
             }
 

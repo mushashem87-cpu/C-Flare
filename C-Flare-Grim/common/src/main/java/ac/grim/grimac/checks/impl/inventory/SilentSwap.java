@@ -14,19 +14,19 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayDeque;
 
 /**
- * Silent / instant item swap & SlotSync detector (auto totem, auto mace, auto wind charge, auto pearl, SlotSync mods):
- * <p>
- * 1) 0-tick swap-act-swap: select slot B, act (attack/use/place/dig), return to slot A inside ONE client tick.
- * 2) 1-tick delayed swap-act-swap: same A -> B -> act -> A pattern separated by exactly 1 movement tick (bypasses 0-tick).
- * 3) SlotSync spam: >= 4 slot changes inside a single tick around an action, or repeated duplicate slot packets.
+ * Active Silent Swap & SlotSync blocker (auto totem, auto mace, auto wind charge, auto pearl, SlotSync mods):
+ * Detects AND cancels offending action packets on:
+ * 1) 0-tick swap-act-swap (A -> B -> act -> A inside one client tick)
+ * 2) 1-tick delayed swap-act-swap
+ * 3) SlotSync spam / duplicate slot packets
  */
 @CheckData(name = "SilentSwap", stableKey = "cflare.inventory.silent_swap",
         description = "Instant or automated hotbar swap-act-return / SlotSync sequence", decay = 0.0)
 public class SilentSwap extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 60_000L;
-    private static final int ZERO_TICK_TO_FLAG = 2;
-    private static final int ONE_TICK_TO_FLAG = 3;
-    private static final int SAME_TICK_SWAPS_TO_FLAG = 4;
+    private static final int ZERO_TICK_TO_FLAG = 1;
+    private static final int ONE_TICK_TO_FLAG = 2;
+    private static final int SAME_TICK_SWAPS_TO_FLAG = 3;
 
     private long tick = 0L;
     private int currentSlot = -1;
@@ -51,7 +51,7 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
             if (swapsThisTick >= SAME_TICK_SWAPS_TO_FLAG && actionThisTick) {
-                record(spamEvents, SAME_TICK_SWAPS_TO_FLAG, 1, "slot-spam=" + swapsThisTick);
+                record(spamEvents, 1, 1, "slot-spam=" + swapsThisTick);
             }
             swapsThisTick = 0;
             actionThisTick = false;
@@ -69,6 +69,11 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
             actionThisTick = true;
             if (swapTick >= 0 && tick - swapTick <= 1) {
                 actionSinceSwap = true;
+            }
+            // Block action inside a confirmed slot-spam tick
+            if (swapsThisTick >= SAME_TICK_SWAPS_TO_FLAG && shouldModifyPackets()) {
+                event.setCancelled(true);
+                player.onPacketCancel();
             }
         }
     }

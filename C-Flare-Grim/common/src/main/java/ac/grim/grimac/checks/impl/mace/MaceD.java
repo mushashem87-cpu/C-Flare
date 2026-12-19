@@ -16,17 +16,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayDeque;
 
 /**
- * Automated Mace combo detector (targets HitsOnly / AutoMace mods):
- * <p>
- * Tracks repeated airborne/gliding "swap to MACE -> attack within 0-1 tick -> swap back within 2 ticks" cycles.
- * Even when a cheat adds a 1-tick delay to evade 0-tick SilentSwap/MaceB, humans cannot repeat an airborne
- * weapon swap -> smash hit -> return swap inside 2 ticks again and again with near-zero timing variance.
+ * Active Automated Mace combo blocker (targets HitsOnly / AutoMace mods):
+ * Detects AND cancels airborne/gliding "swap to MACE -> attack within 0-1 tick -> swap back within 2 ticks" hits.
  */
 @CheckData(name = "MaceD", stableKey = "cflare.mace.auto_combo",
         description = "Repeated automated airborne mace swap-hit-return combo", decay = 0.0)
 public class MaceD extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 90_000L;
-    private static final int COMBOS_TO_FLAG = 2;
+    private static final int COMBOS_TO_FLAG = 1;
 
     private long tick = 0L;
     private long maceSwapTick = -100L;
@@ -71,6 +68,11 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
             if (airborne && player.inventory.getHeldItem().getType() == ItemTypes.MACE) {
                 maceHitTick = tick;
                 hitAirborne = true;
+                // Cancel automated 0-tick airborne mace hit immediately
+                if (tick == maceSwapTick && shouldModifyPackets()) {
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                }
             }
         }
     }

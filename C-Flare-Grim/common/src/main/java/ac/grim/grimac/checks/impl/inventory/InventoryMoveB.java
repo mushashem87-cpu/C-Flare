@@ -11,16 +11,14 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 
 /**
- * Inventory move burst detector (companion to InventoryMoveA and MultiActionsC/D).
- * <p>
- * Catches mods that open-click-close within a single moment or skip CLOSE_WINDOW while sprinting or holding
- * movement keys. Counts every click executed while actively moving/sprinting across separate ticks.
+ * Active inventory move click-burst blocker (companion to InventoryMoveA and MultiActionsC/D).
+ * Cancels the click AND pulls the player back via setback when clicking inventory slots while moving/sprinting.
  */
 @CheckData(name = "InventoryMoveB", stableKey = "cflare.inventory.move_click_burst",
         description = "Clicked inventory slots repeatedly while sprinting or holding movement keys", decay = 0.02)
 public class InventoryMoveB extends Check implements PacketReceiveListener {
     private static final int WINDOW_TICKS = 60;
-    private static final int BAD_CLICKS_TO_FLAG = 3;
+    private static final int BAD_CLICKS_TO_FLAG = 2;
 
     private long tick = 0L;
     private long lastClickTick = -1000L;
@@ -47,7 +45,12 @@ public class InventoryMoveB extends Check implements PacketReceiveListener {
             boolean moving = MultiActionsC.isVerboseSprinting(player) || MultiActionsC.isVerboseInput(player);
             if (!moving) return;
 
-            // Count distinct ticks so a single shift-drag burst can't false-flag
+            if (shouldModifyPackets()) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                player.getSetbackTeleportUtil().executeNonSimulatingSetback();
+            }
+
             if (tick == lastClickTick) return;
             lastClickTick = tick;
 

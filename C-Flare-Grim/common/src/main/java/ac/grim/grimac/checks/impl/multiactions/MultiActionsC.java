@@ -47,6 +47,7 @@ public class MultiActionsC extends Check implements PacketReceiveListener {
         if (flag(V.write(verbose()).bool(sprinting).bool(sneaking).bool(input)) && shouldModifyPackets()) {
             event.setCancelled(true);
             player.onPacketCancel();
+            player.getSetbackTeleportUtil().executeNonSimulatingSetback();
         }
     }
 }

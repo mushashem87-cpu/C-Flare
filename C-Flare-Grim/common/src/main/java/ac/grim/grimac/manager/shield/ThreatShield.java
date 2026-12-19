@@ -17,24 +17,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Threat shield v2: one risk score per player built from ALL checks, with cheat-family corroboration and an escalation ladder.
- * <p>
- * - every flag adds points (weight of its check); points drain away linearly over {@code shield.window-seconds}
- * - one single check can only ever contribute {@code shield.single-check-cap} (default 50%) of the threshold, so a
- *   noisy check (lag, bad connection) can NEVER trigger the shield alone: at least two different checks must agree
- * - corroboration bonus: when 2+ distinct checks in the same cheat family (SILENT_ROT, INVMOVE, AUTO_MACE, COMBAT_AIM)
- *   fire inside the active window, the added weight is multiplied by 1.35x for faster punishment of real cheats
- * - when the score reaches the threshold the player gets a strike and the next rung of the ladder is applied:
- *   default kick -> tempban 1d -> tempban 7d -> ban. Strikes are stored in strikes.tsv.
+ * Threat shield v3: aggressive risk score + auto-ban ladder that enforces even on OP / Creative players
+ * unless explicitly granted {@code cflare.shield.bypass} (default FALSE) or exempted with {@code /cflare exempt}.
  */
 public class ThreatShield extends GrimProcessor {
-    private static final List<String> DEFAULT_LADDER = List.of("kick", "tempban 1d", "tempban 7d", "ban");
-    private static final double CORROBORATION_MULTIPLIER = 1.35;
+    private static final List<String> DEFAULT_LADDER = List.of("tempban 1d", "tempban 7d", "ban");
+    private static final double CORROBORATION_MULTIPLIER = 1.5;
 
     private boolean enabled = true;
-    private double threshold = 60.0;
+    private double threshold = 30.0;
     private double windowSeconds = 300.0;
-    private double singleCap = 0.5;
+    private double singleCap = 0.6;
     private List<String> ladder = DEFAULT_LADDER;
     private ConfigManager config;
 
@@ -53,14 +46,14 @@ public class ThreatShield extends GrimProcessor {
         super.onReload(config);
         this.config = config;
         enabled = config.getBooleanElse("shield.enabled", true);
-        threshold = Math.max(10.0, config.getDoubleElse("shield.threshold", 60.0));
+        threshold = Math.max(10.0, config.getDoubleElse("shield.threshold", 30.0));
         windowSeconds = Math.max(30.0, config.getDoubleElse("shield.window-seconds", 300.0));
-        singleCap = Math.max(0.1, Math.min(1.0, config.getDoubleElse("shield.single-check-cap", 0.5)));
+        singleCap = Math.max(0.1, Math.min(1.0, config.getDoubleElse("shield.single-check-cap", 0.6)));
         List<String> configured = config.getStringListElse("shield.ladder", new ArrayList<>());
         ladder = configured.isEmpty() ? DEFAULT_LADDER : configured;
     }
 
-    /** Called by Check for every recorded flag. */
+    /** Called by Check for every recorded flag. Runs even on OP/Creative unless explicitly bypassed. */
     public void onFlag(Check check) {
         if (!enabled || player.disableGrim || player.hasPermission("cflare.shield.bypass")) return;
 
@@ -70,7 +63,6 @@ public class ThreatShield extends GrimProcessor {
         String name = check.getCheckName();
         double weight = weightOf(name);
 
-        // Family corroboration bonus (only triggers when 2+ DISTINCT checks in the same family fire)
         String family = familyOf(name);
         if (family != null) {
             Set<String> seen = familyChecks.computeIfAbsent(family, k -> new HashSet<>());
@@ -128,24 +120,24 @@ public class ThreatShield extends GrimProcessor {
         if (name.startsWith("Mace") || name.startsWith("SilentSwap")) {
             return "AUTO_MACE";
         }
-        if (name.startsWith("Aim") || name.startsWith("Honeypot") || name.startsWith("AuraSwitch")) {
-            return "COMBAT_AIM";
+        if (name.startsWith("Hitboxes") || name.startsWith("Reach") || name.startsWith("Aim") || name.startsWith("Honeypot") || name.startsWith("AuraSwitch")) {
+            return "COMBAT";
         }
         return null;
     }
 
     private double weightOf(String name) {
         double def;
-        if (name.startsWith("Honeypot")) def = 25.0;
-        else if (name.equals("BadPacketsJ") || name.startsWith("AimUseItem")) def = 12.0;
-        else if (name.startsWith("AimSilent") || name.startsWith("SilentSwap") || name.startsWith("MaceA") || name.startsWith("MaceD")) def = 10.0;
-        else if (name.startsWith("MaceB") || name.startsWith("AuraSwitch")) def = 8.0;
-        else if (name.startsWith("Reach") || name.startsWith("Hitboxes")) def = 6.0;
-        else if (name.startsWith("InventoryMove") || name.startsWith("MultiActionsC") || name.startsWith("MultiActionsD")) def = 5.0;
-        else if (name.startsWith("AutoClickerA")) def = 5.0;
-        else if (name.startsWith("AimEntropy") || name.startsWith("Aim")) def = 3.0;
-        else if (name.startsWith("AutoClickerB") || name.startsWith("MaceC")) def = 2.0;
-        else def = 0.5;
+        if (name.startsWith("Honeypot")) def = 30.0;
+        else if (name.equals("BadPacketsJ") || name.startsWith("AimUseItem")) def = 15.0;
+        else if (name.startsWith("Hitboxes") || name.startsWith("AimSilent") || name.startsWith("SilentSwap")
+                || name.startsWith("MaceA") || name.startsWith("MaceB") || name.startsWith("MaceD")) def = 12.0;
+        else if (name.startsWith("Reach") || name.startsWith("AuraSwitch")) def = 10.0;
+        else if (name.startsWith("InventoryMove") || name.startsWith("MultiActionsC") || name.startsWith("MultiActionsD")) def = 8.0;
+        else if (name.startsWith("AutoClickerA")) def = 6.0;
+        else if (name.startsWith("AimEntropy") || name.startsWith("Aim")) def = 4.0;
+        else if (name.startsWith("AutoClickerB") || name.startsWith("MaceC")) def = 3.0;
+        else def = 1.0;
         return config == null ? def : config.getDoubleElse("shield.weights." + name, def);
     }
 
@@ -153,7 +145,7 @@ public class ThreatShield extends GrimProcessor {
         String playerName = player.getName();
         int strike = BanManager.INSTANCE.addStrike(player.getUniqueId());
         String step = ladder.get(Math.min(strike - 1, ladder.size() - 1)).trim();
-        String reason = "Cheating detected (C-Flare Shield, strike " + strike + ")";
+        String reason = "Cheating detected (C-Flare Shield v3, strike " + strike + ")";
 
         String command;
         if (step.equalsIgnoreCase("kick")) {
