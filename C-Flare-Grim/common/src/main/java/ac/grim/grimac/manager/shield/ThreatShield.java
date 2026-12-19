@@ -4,6 +4,7 @@ import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.GrimProcessor;
+import ac.grim.grimac.checks.impl.cflare.CombatMute;
 import ac.grim.grimac.manager.ban.BanManager;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.LogUtil;
@@ -23,8 +24,13 @@ import java.util.Set;
 public class ThreatShield extends GrimProcessor {
     private static final List<String> DEFAULT_LADDER = List.of("tempban 1d", "tempban 7d", "ban");
     private static final double CORROBORATION_MULTIPLIER = 1.5;
+    /** Extra multiplier when a player is flagged by 3 or more different cheat families at once. */
+    private static final double MULTI_FAMILY_MULTIPLIER = 1.25;
+    /** Fraction of the threshold that one "impossible packet" flag is worth (two of them escalate). */
+    private static final double HARD_EVIDENCE_FRACTION = 0.55;
 
     private boolean enabled = true;
+    private boolean combatMute = true;
     private double threshold = 25.0;
     private double windowSeconds = 300.0;
     private double singleCap = 0.6;
@@ -46,6 +52,7 @@ public class ThreatShield extends GrimProcessor {
         super.onReload(config);
         this.config = config;
         enabled = config.getBooleanElse("shield.enabled", true);
+        combatMute = config.getBooleanElse("shield.combat-mute", true);
         threshold = Math.max(10.0, config.getDoubleElse("shield.threshold", 25.0));
         windowSeconds = Math.max(30.0, config.getDoubleElse("shield.window-seconds", 300.0));
         singleCap = Math.max(0.1, Math.min(1.0, config.getDoubleElse("shield.single-check-cap", 0.6)));
@@ -63,6 +70,13 @@ public class ThreatShield extends GrimProcessor {
         String name = check.getCheckName();
         double weight = weightOf(name);
 
+        if (combatMute) {
+            long muteMs = muteMillis(name, weight);
+            if (muteMs > 0L) {
+                CombatMute.mute(player.getUniqueId(), muteMs);
+            }
+        }
+
         String family = familyOf(name);
         if (family != null) {
             Set<String> seen = familyChecks.computeIfAbsent(family, k -> new HashSet<>());
@@ -72,8 +86,18 @@ public class ThreatShield extends GrimProcessor {
             }
         }
 
-        double room = threshold * singleCap - perCheck.getOrDefault(name, 0.0);
-        double add = Math.min(weight, Math.max(0.0, room));
+        if (familyChecks.size() >= 3) {
+            weight *= MULTI_FAMILY_MULTIPLIER;
+        }
+
+        double add;
+        if (isHardEvidence(name)) {
+            // impossible packets (NaN / out-of-range rotation, position, slot): not limited by the per-check cap
+            add = threshold * HARD_EVIDENCE_FRACTION;
+        } else {
+            double room = threshold * singleCap - perCheck.getOrDefault(name, 0.0);
+            add = Math.min(weight, Math.max(0.0, room));
+        }
         if (add <= 0.0) return;
 
         perCheck.merge(name, add, Double::sum);
@@ -120,10 +144,38 @@ public class ThreatShield extends GrimProcessor {
         if (name.startsWith("Mace") || name.startsWith("SilentSwap")) {
             return "AUTO_MACE";
         }
+        if (name.startsWith("AttackBurst") || name.startsWith("AttackRate")) {
+            return "COMBAT";
+        }
+        if (name.startsWith("BlockBurst") || name.startsWith("DigBurst") || name.startsWith("FastPlace")) {
+            return "BUILD";
+        }
+        if (name.startsWith("PacketFlood") || name.startsWith("ClickFlood") || name.startsWith("MessageFlood")
+                || name.startsWith("ActionSpam") || name.startsWith("HotbarSpam") || name.startsWith("SwingFlood")
+                || name.startsWith("UseItemBurst") || name.startsWith("SlotInvalid") || name.startsWith("InvalidPosition")
+                || name.startsWith("CreativeFlood") || name.startsWith("CloseFlood")) {
+            return "PACKET";
+        }
         if (name.startsWith("Hitboxes") || name.startsWith("Reach") || name.startsWith("Aim") || name.startsWith("Honeypot") || name.startsWith("AuraSwitch")) {
             return "COMBAT";
         }
         return null;
+    }
+
+    /**
+     * How long (ms) the player's attacks are dropped after this flag. Only combat-cheat families are muted, and only
+     * checks that carry real weight; Reach / Hitboxes are excluded because Grim already mitigates them itself and
+     * they are the ones most exposed to lag. Capped at 10 seconds.
+     */
+    private static long muteMillis(String name, double weight) {
+        if (name.startsWith("Reach") || name.startsWith("Hitboxes") || weight < 6.0) return 0L;
+        String family = familyOf(name);
+        if (!"COMBAT".equals(family) && !"SILENT_ROT".equals(family) && !"AUTO_MACE".equals(family)) return 0L;
+        return Math.min(10_000L, (long) (weight * 300.0));
+    }
+
+    private static boolean isHardEvidence(String name) {
+        return name.startsWith("AimInvalid") || name.startsWith("InvalidPosition") || name.startsWith("SlotInvalid");
     }
 
     private double weightOf(String name) {
@@ -138,6 +190,14 @@ public class ThreatShield extends GrimProcessor {
         else if (name.startsWith("AutoClickerA")) def = 6.0;
         else if (name.startsWith("AimEntropy") || name.startsWith("Aim")) def = 4.0;
         else if (name.startsWith("AutoClickerB") || name.startsWith("MaceC")) def = 3.0;
+        else if (name.startsWith("AttackBurst")) def = 10.0;
+        else if (name.startsWith("AimJitter")) def = 8.0;
+        else if (name.startsWith("UseItemBurst") || name.startsWith("BlockBurst") || name.startsWith("AttackRate")) def = 8.0;
+        else if (name.startsWith("PacketFlood") || name.startsWith("ClickFlood") || name.startsWith("HotbarSpam")
+                || name.startsWith("DigBurst")) def = 6.0;
+        else if (name.startsWith("SwingFlood") || name.startsWith("CreativeFlood")) def = 5.0;
+        else if (name.startsWith("ActionSpam")) def = 4.0;
+        else if (name.startsWith("MessageFlood") || name.startsWith("CloseFlood")) def = 3.0;
         else def = 1.0;
         return config == null ? def : config.getDoubleElse("shield.weights." + name, def);
     }
@@ -146,7 +206,7 @@ public class ThreatShield extends GrimProcessor {
         String playerName = player.getName();
         int strike = BanManager.INSTANCE.addStrike(player.getUniqueId());
         String step = ladder.get(Math.min(strike - 1, ladder.size() - 1)).trim();
-        String reason = "Cheating detected (C-Flare Shield v6, strike " + strike + ")";
+        String reason = "Cheating detected (C-Flare Shield v7, strike " + strike + ")";
 
         String command;
         if (step.equalsIgnoreCase("kick")) {

@@ -10,6 +10,24 @@ import ac.grim.grimac.checks.impl.autoclicker.AutoClickerB;
 import ac.grim.grimac.checks.impl.autoclicker.ClickTracker;
 import ac.grim.grimac.checks.impl.aim.AimAssistTracker;
 import ac.grim.grimac.checks.impl.aim.AimInvalid;
+import ac.grim.grimac.checks.impl.aim.AimSnappyPitch;
+import ac.grim.grimac.checks.impl.aim.AimJitter;
+import ac.grim.grimac.checks.impl.cflare.ActionSpam;
+import ac.grim.grimac.checks.impl.cflare.AttackBurst;
+import ac.grim.grimac.checks.impl.cflare.BlockBurst;
+import ac.grim.grimac.checks.impl.cflare.ClickFlood;
+import ac.grim.grimac.checks.impl.cflare.HotbarSpam;
+import ac.grim.grimac.checks.impl.cflare.InvalidPosition;
+import ac.grim.grimac.checks.impl.cflare.PacketFlood;
+import ac.grim.grimac.checks.impl.cflare.CombatMute;
+import ac.grim.grimac.checks.impl.cflare.CreativeFlood;
+import ac.grim.grimac.checks.impl.cflare.CloseFlood;
+import ac.grim.grimac.checks.impl.cflare.AttackRate;
+import ac.grim.grimac.checks.impl.cflare.DigBurst;
+import ac.grim.grimac.checks.impl.cflare.MessageFlood;
+import ac.grim.grimac.checks.impl.cflare.SlotInvalid;
+import ac.grim.grimac.checks.impl.cflare.UseItemBurst;
+import ac.grim.grimac.checks.impl.cflare.SwingFlood;
 import ac.grim.grimac.checks.impl.aim.AimSnappy;
 import ac.grim.grimac.checks.impl.aim.AimEntropy;
 import ac.grim.grimac.checks.impl.aim.AimSilent;
@@ -225,7 +243,28 @@ public class CheckManager implements BasicReloadable {
                 .put(AimEntropy.class, new AimEntropy(player))
                 .put(AimAssistTracker.class, new AimAssistTracker(player))
                 .put(AimInvalid.class, new AimInvalid(player))
+
+                // C-Flare v12-v14 packet guards + combat mute
+                .put(ActionSpam.class, new ActionSpam(player))
+                .put(AttackBurst.class, new AttackBurst(player))
+                .put(BlockBurst.class, new BlockBurst(player))
+                .put(ClickFlood.class, new ClickFlood(player))
+                .put(HotbarSpam.class, new HotbarSpam(player))
+                .put(InvalidPosition.class, new InvalidPosition(player))
+                .put(PacketFlood.class, new PacketFlood(player))
+                .put(CombatMute.class, new CombatMute(player))
+                .put(CreativeFlood.class, new CreativeFlood(player))
+                .put(CloseFlood.class, new CloseFlood(player))
+                .put(AttackRate.class, new AttackRate(player))
+                .put(DigBurst.class, new DigBurst(player))
+                .put(MessageFlood.class, new MessageFlood(player))
+                .put(SlotInvalid.class, new SlotInvalid(player))
+                .put(UseItemBurst.class, new UseItemBurst(player))
+                .put(SwingFlood.class, new SwingFlood(player))
+
                 .put(AimSnappy.class, new AimSnappy(player))
+                .put(AimSnappyPitch.class, new AimSnappyPitch(player))
+                .put(AimJitter.class, new AimJitter(player))
                 .put(InventoryMoveA.class, new InventoryMoveA(player))
                 .put(InventoryMoveB.class, new InventoryMoveB(player))
                 .put(SilentSwap.class, new SilentSwap(player))

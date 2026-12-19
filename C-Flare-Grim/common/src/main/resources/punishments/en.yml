@@ -1,4 +1,4 @@
-# C-Flare v11 Punishments — Full Hardened Core + Custom Behavioral Suite
+# C-Flare v14 Punishments — Full Hardened Core + Custom Behavioral Suite
 # Every check alerts promptly and escalates automatically (works on OP/Creative unless bypassed).
 
 Punishments:
@@ -95,6 +95,7 @@ Punishments:
       - "Aim"
       - "!AimSilent"
       - "!AimUseItem"
+      - "!AimInvalid"
       - "FastStab"
     commands:
       - "1:1 [alert]"
@@ -229,3 +230,53 @@ Punishments:
       - "1:1 [log]"
       - "1:1 [webhook]"
       - "3:0 cflare tempban %player% 1d Exploiting detected (C-Flare)"
+  InvalidRotation:
+    remove-violations-after: 600
+    checks:
+      - "AimInvalid"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "2:0 cflare tempban %player% 7d Invalid rotation packets (C-Flare)"
+  InvalidPosition:
+    remove-violations-after: 600
+    checks:
+      - "InvalidPosition"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "2:0 cflare tempban %player% 7d Invalid position packets (C-Flare)"
+  PacketGuard:
+    remove-violations-after: 300
+    checks:
+      - "PacketFlood"
+      - "ClickFlood"
+      - "SwingFlood"
+      - "ActionSpam"
+      - "HotbarSpam"
+      - "MessageFlood"
+      - "SlotInvalid"
+      - "CreativeFlood"
+      - "CloseFlood"
+    commands:
+      - "2:2 [alert]"
+      - "1:1 [log]"
+      - "5:5 [webhook]"
+      - "10:0 cflare tempban %player% 1d Packet flood / spam (C-Flare)"
+  BurstGuard:
+    remove-violations-after: 300
+    checks:
+      - "AttackBurst"
+      - "BlockBurst"
+      - "AttackRate"
+      - "UseItemBurst"
+      - "DigBurst"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d Killaura / Scaffold burst (C-Flare)"
