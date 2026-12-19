@@ -1,7 +1,9 @@
 package ac.grim.grimac.checks.impl.mace;
 
+import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
+import ac.grim.grimac.checks.impl.cflare.ExemptList;
 import ac.grim.grimac.checks.type.PreViaPacketReceiveListener;
 import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
@@ -23,7 +25,10 @@ import java.util.ArrayDeque;
         description = "Repeated automated airborne mace swap-hit-return combo", decay = 0.0)
 public class MaceD extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 90_000L;
-    private static final int COMBOS_TO_FLAG = 1;
+    private int combosToFlag = 3;
+    private int cancelAfter = 3;
+    private final ExemptList exempt = new ExemptList();
+    private final ArrayDeque<Long> zeroTickHits = new ArrayDeque<>();
 
     private long tick = 0L;
     private long maceSwapTick = -100L;
@@ -36,7 +41,16 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
     }
 
     @Override
+    public void onReload(@NotNull ConfigManager config) {
+        super.onReload(config);
+        combosToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("mace.auto-combos", 3.0)));
+        cancelAfter = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("mace.cancel-after", 3.0)));
+        exempt.reload(config);
+    }
+
+    @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
+        if (player.disableGrim || exempt.contains(player)) return;
         PacketTypeCommon type = event.getPacketType();
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
@@ -68,10 +82,15 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
             if (airborne && player.inventory.getHeldItem().getType() == ItemTypes.MACE) {
                 maceHitTick = tick;
                 hitAirborne = true;
-                // Cancel automated 0-tick airborne mace hit immediately
-                if (tick == maceSwapTick && shouldModifyPackets()) {
-                    event.setCancelled(true);
-                    player.onPacketCancel();
+                // Cancel automated 0-tick airborne mace hits once they repeat (mace.cancel-after)
+                if (tick == maceSwapTick) {
+                    long now = System.currentTimeMillis();
+                    zeroTickHits.addLast(now);
+                    while (!zeroTickHits.isEmpty() && now - zeroTickHits.peekFirst() > WINDOW_MS) zeroTickHits.pollFirst();
+                    if (zeroTickHits.size() >= cancelAfter && shouldModifyPackets()) {
+                        event.setCancelled(true);
+                        player.onPacketCancel();
+                    }
                 }
             }
         }
@@ -81,7 +100,7 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
         long now = System.currentTimeMillis();
         combos.addLast(now);
         while (!combos.isEmpty() && now - combos.peekFirst() > WINDOW_MS) combos.pollFirst();
-        if (combos.size() >= COMBOS_TO_FLAG) {
+        if (combos.size() >= combosToFlag) {
             flag("auto-mace x" + combos.size() + " " + detail);
             combos.clear();
         }

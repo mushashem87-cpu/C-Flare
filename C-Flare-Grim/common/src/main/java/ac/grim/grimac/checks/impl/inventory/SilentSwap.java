@@ -1,7 +1,9 @@
 package ac.grim.grimac.checks.impl.inventory;
 
+import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
+import ac.grim.grimac.checks.impl.cflare.ExemptList;
 import ac.grim.grimac.checks.type.PreViaPacketReceiveListener;
 import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
@@ -24,8 +26,9 @@ import java.util.ArrayDeque;
         description = "Instant or automated hotbar swap-act-return / SlotSync sequence", decay = 0.0)
 public class SilentSwap extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 60_000L;
-    private static final int ZERO_TICK_TO_FLAG = 1;
-    private static final int ONE_TICK_TO_FLAG = 2;
+    private int zeroTickToFlag = 2;
+    private int oneTickToFlag = 3;
+    private final ExemptList exempt = new ExemptList();
     private static final int SAME_TICK_SWAPS_TO_FLAG = 3;
 
     private long tick = 0L;
@@ -46,7 +49,16 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
     }
 
     @Override
+    public void onReload(@NotNull ConfigManager config) {
+        super.onReload(config);
+        zeroTickToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("silentswap.zero-tick", 2.0)));
+        oneTickToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("silentswap.one-tick", 3.0)));
+        exempt.reload(config);
+    }
+
+    @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
+        if (player.disableGrim || exempt.contains(player)) return;
         PacketTypeCommon type = event.getPacketType();
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
@@ -95,11 +107,11 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
         if (currentSlot >= 0) {
             long dt = swapTick >= 0 ? (tick - swapTick) : 999L;
             if (actionSinceSwap && slot == originSlot && dt == 0L) {
-                record(zeroTickEvents, ZERO_TICK_TO_FLAG, ZERO_TICK_TO_FLAG,
+                record(zeroTickEvents, zeroTickToFlag, zeroTickToFlag,
                         "0t-swap " + originSlot + "->" + currentSlot + "->" + slot);
                 swapTick = -1L;
             } else if (actionSinceSwap && slot == originSlot && dt == 1L) {
-                record(oneTickEvents, ONE_TICK_TO_FLAG, ONE_TICK_TO_FLAG,
+                record(oneTickEvents, oneTickToFlag, oneTickToFlag,
                         "1t-swap " + originSlot + "->" + currentSlot + "->" + slot);
                 swapTick = -1L;
             } else {

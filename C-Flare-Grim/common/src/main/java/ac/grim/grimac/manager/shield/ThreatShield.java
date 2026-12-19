@@ -5,6 +5,7 @@ import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.GrimProcessor;
 import ac.grim.grimac.checks.impl.cflare.CombatMute;
+import ac.grim.grimac.checks.impl.cflare.ExemptList;
 import ac.grim.grimac.manager.ban.BanManager;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.LogUtil;
@@ -36,6 +37,7 @@ public class ThreatShield extends GrimProcessor {
     private double singleCap = 0.6;
     private List<String> ladder = DEFAULT_LADDER;
     private ConfigManager config;
+    private final ExemptList exempt = new ExemptList();
 
     private double score = 0.0;
     private long lastUpdate = System.currentTimeMillis();
@@ -53,6 +55,7 @@ public class ThreatShield extends GrimProcessor {
         this.config = config;
         enabled = config.getBooleanElse("shield.enabled", true);
         combatMute = config.getBooleanElse("shield.combat-mute", true);
+        exempt.reload(config);
         threshold = Math.max(10.0, config.getDoubleElse("shield.threshold", 25.0));
         windowSeconds = Math.max(30.0, config.getDoubleElse("shield.window-seconds", 300.0));
         singleCap = Math.max(0.1, Math.min(1.0, config.getDoubleElse("shield.single-check-cap", 0.6)));
@@ -62,7 +65,7 @@ public class ThreatShield extends GrimProcessor {
 
     /** Called by Check for every recorded flag. Runs even on OP/Creative unless explicitly bypassed. */
     public void onFlag(Check check) {
-        if (!enabled || player.disableGrim || player.hasPermission("cflare.shield.bypass")) return;
+        if (!enabled || player.disableGrim || player.hasPermission("cflare.shield.bypass") || exempt.contains(player)) return;
 
         long now = System.currentTimeMillis();
         decay(now);
