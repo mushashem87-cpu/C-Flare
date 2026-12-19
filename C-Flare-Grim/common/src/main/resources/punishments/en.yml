@@ -112,7 +112,7 @@ Punishments:
       - "1:1 [log]"
       - "1:1 [webhook]"
       - "1:1 [proxy]"
-      - "3:0 cflare tempban %player% 1d SilentRotation detected (C-Flare)"
+      - "5:0 cflare tempban %player% 1d SilentRotation detected (C-Flare)"
   Autoclicker:
     remove-violations-after: 300
     checks:

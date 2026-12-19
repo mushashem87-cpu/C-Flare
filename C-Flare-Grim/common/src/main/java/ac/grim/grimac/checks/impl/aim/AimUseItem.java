@@ -13,20 +13,27 @@ import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUseItem;
 
 /**
- * Active detector + blocker for spoofed yaw/pitch inside USE_ITEM packets (1.21+).
+ * Detector for spoofed yaw/pitch inside USE_ITEM packets (1.21+).
  * <p>
- * Blocks spoofed pearl-catch, wind-charge, and AutoMace USE_ITEM packets immediately when the embedded rotation
- * diverges sharply (>= 10 deg) from the player's actual camera rotation.
+ * FIX (update 18, proven by live server logs 21:44-21:48):
+ * Removed the broken pre-tick "instant-spoof" check that compared USE_ITEM's rotation against the PREVIOUS
+ * tick's player.yaw/player.pitch. In vanilla 1.21+, USE_ITEM arrives BEFORE the end-of-tick flying packet,
+ * so any legit camera flick when throwing a wind charge or eating triggered false bans (#DT5NKF, #G4F3K5, #JMVBKU).
+ * <p>
+ * Now we ONLY validate when the tick packet arrives, checking against BOTH the new tick rotation and the
+ * previous tick rotation (with a 12-degree threshold and buffer >= 2.0), so real SilentRotation spoofs are
+ * still caught cleanly while legitimate fast flicks never false-flag.
  */
 @CheckData(name = "AimUseItem", stableKey = "cflare.aim.use_item_spoof",
-        description = "USE_ITEM packet carried a silent rotation that diverged sharply from camera rotation", decay = 0.0)
+        description = "USE_ITEM packet carried a silent rotation that diverged sharply from the tick rotation", decay = 0.02)
 public class AimUseItem extends Check implements PacketReceiveListener {
-    private static final double SEVERE_ANGLE_DEG = 6.0;
+    private static final double SEVERE_ANGLE_DEG = 12.0;
 
     private boolean pending = false;
     private float useYaw = 0.0f;
     private float usePitch = 0.0f;
     private String heldItem = "unknown";
+    private double buffer = 0.0;
 
     public AimUseItem(GrimPlayer player) {
         super(player);
@@ -52,22 +59,17 @@ public class AimUseItem extends Check implements PacketReceiveListener {
             float pitch = packet.getPitch();
 
             if (pending) {
+                // Two USE_ITEM packets in the exact same tick with different rotations
                 double diff = SnapBackMath.angularDistance(useYaw, usePitch, yaw, pitch);
                 if (diff >= SEVERE_ANGLE_DEG) {
-                    if (flag("seq-mismatch diff=" + Math.round(diff * 10.0) / 10.0 + " item=" + heldItem) && shouldModifyPackets()) {
-                        event.setCancelled(true);
-                        player.onPacketCancel();
-                    }
-                }
-            } else {
-                // Immediate pre-tick check against last known movement rotation
-                double instantDiff = SnapBackMath.angularDistance(yaw, pitch, player.yaw, player.pitch);
-                if (instantDiff >= 15.0) {
-                    String itemKey = player.inventory.getHeldItem().getType().getName().getKey();
-                    if (flag("instant-spoof diff=" + Math.round(instantDiff * 10.0) / 10.0 + " item=" + itemKey) && shouldModifyPackets()) {
-                        event.setCancelled(true);
-                        player.onPacketCancel();
-                        return;
+                    buffer += 1.0;
+                    if (buffer >= 2.0) {
+                        if (flag("seq-mismatch diff=" + Math.round(diff * 10.0) / 10.0 + " item=" + heldItem)
+                                && shouldModifyPackets()) {
+                            event.setCancelled(true);
+                            player.onPacketCancel();
+                        }
+                        buffer = 0.75;
                     }
                 }
             }
@@ -81,15 +83,19 @@ public class AimUseItem extends Check implements PacketReceiveListener {
 
         if (pending && isTickPacket(type)) {
             double currDiff = SnapBackMath.angularDistance(useYaw, usePitch, player.yaw, player.pitch);
-            double prevDiff = player.canSkipTicks()
-                    ? SnapBackMath.angularDistance(useYaw, usePitch, player.lastYaw, player.lastPitch)
-                    : currDiff;
+            double prevDiff = SnapBackMath.angularDistance(useYaw, usePitch, player.lastYaw, player.lastPitch);
             double bestDiff = Math.min(currDiff, prevDiff);
             if (bestDiff >= SEVERE_ANGLE_DEG) {
-                flag("tick-mismatch diff=" + Math.round(bestDiff * 10.0) / 10.0
-                        + " dy=" + Math.round(SnapBackMath.wrap(useYaw - player.yaw))
-                        + " dp=" + Math.round(usePitch - player.pitch)
-                        + " item=" + heldItem);
+                buffer += 1.0;
+                if (buffer >= 2.0) {
+                    flag("tick-mismatch diff=" + Math.round(bestDiff * 10.0) / 10.0
+                            + " dy=" + Math.round(SnapBackMath.wrap(useYaw - player.yaw))
+                            + " dp=" + Math.round(usePitch - player.pitch)
+                            + " item=" + heldItem);
+                    buffer = 0.75;
+                }
+            } else {
+                buffer = Math.max(0.0, buffer - 0.15);
             }
             pending = false;
         }

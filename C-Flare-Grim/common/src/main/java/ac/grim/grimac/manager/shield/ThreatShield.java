@@ -297,7 +297,8 @@ public class ThreatShield extends GrimProcessor {
     private double weightOf(String name) {
         double def;
         if (name.startsWith("Honeypot")) def = 30.0;
-        else if (name.equals("BadPacketsJ") || name.startsWith("AimUseItem")) def = 15.0;
+        else if (name.equals("BadPacketsJ")) def = 15.0;
+        else if (name.startsWith("AimUseItem")) def = 10.0;
         else if (name.startsWith("Hitboxes") || name.startsWith("AimSilent")) def = 12.0;
         else if (name.startsWith("SilentSwap") || name.startsWith("MaceA") || name.startsWith("MaceB") || name.startsWith("MaceD")) def = 10.0;
         else if (name.startsWith("Reach") || name.startsWith("AuraSwitch") || name.startsWith("AimAssistTracker")

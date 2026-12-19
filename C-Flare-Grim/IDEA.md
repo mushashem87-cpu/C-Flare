@@ -10,7 +10,7 @@ Made in IRAQ - CloudFlareiq
 5. Say plainly what was NOT tested.
 6. `Check.onReload` runs INSIDE the Check constructor (before the subclass fields are initialised). Never use an instance field object (null there) or an initialiser on a config-loaded field (it overwrites the value) in onReload. Use static holders or no initialiser.
 
-## PROGRESS (update 17 — Full Pro Edition)
+## PROGRESS (update 18 — Live Log Verified Fix)
 - [x] Build fix: AimInvalid no longer uses `RotationUpdate#getTo()` (does not exist in this Grim version)
 - [x] 15 packet guards in `checks/impl/cflare` (flood / burst / invalid packets)
 - [x] Includes update 16 fix (`ExemptList` static) so this single zip applies cleanly directly on top of update 15
@@ -32,6 +32,12 @@ Made in IRAQ - CloudFlareiq
 - [ ] NOT tested: full Gradle build, Java compilation in sandbox (only JRE 17 available, no `javac`), a live server, real cheat clients, touch launcher clients
 
 ## BUGS found & fixed
+### update 18 (PROVEN by live server logs 21:44-21:48, 2026-12-19)
+- **Live proof update 17 built & worked:** ZERO NullPointerExceptions, and invisible Honeypot v3 caught `AutoMace` at `21:45:03` (`angle=65deg, bot#1=2.7b, invis`) and `21:45:09` (`angle=85deg, bot#1=2.7b, invis`), banning `#U8NBRD`!
+- **ROOT CAUSE of false bans without cheats (`#DT5NKF`, `#G4F3K5`, `#JMVBKU`, `#62E2PZ`):**
+  `AimUseItem` ran a broken pre-tick `instant-spoof` check comparing `USE_ITEM` rotation against the *previous* tick's `player.yaw/player.pitch`. In vanilla 1.21+, `USE_ITEM` arrives *before* the end-of-tick flying packet, so flicking the camera to throw a `wind_charge` (`diff=17..60°`) or eating `rotten_flesh` (`diff=15.6°`) caused instant false flags, cancelled throws, and 1d bans even with cheats **disabled** (`21:46:26 AutoMace disabled`).
+- **Fix in update 18:** Removed `instant-spoof`, raised `SEVERE_ANGLE_DEG` from `6.0` -> `12.0`, added `buffer >= 2.0`, always compares against BOTH `player.yaw/pitch` and `player.lastYaw/lastPitch` on the tick packet, lowered `AimUseItem` Shield weight (`15 -> 10`), and bumped `SilentRotation` punishment (`3:0 -> 5:0`).
+
 ### update 16 / 17 (latest.log 20:35, 2026-12-19)
 `NullPointerException: Cannot invoke ExemptList.reload(...) because "this.exempt" is null` in `SilentSwap.onReload`
 -> thrown from `Check.<init>` -> `CheckManager.<init>` -> `PlayerDataManager.addUser`.
@@ -98,6 +104,9 @@ cflare-exempt:
 - Entropy / kurtosis check on combat rotation deltas (companion to `AimEntropy`)
 
 ## CHANGELOG
+### update 18
+- FIX: Removed broken `AimUseItem` pre-tick `instant-spoof` check that falsely banned legit `wind_charge` / eating / camera flicks (#DT5NKF, #G4F3K5, #JMVBKU)
+- TUNING: `AimUseItem` threshold `6 -> 12 deg` with `buffer >= 2.0`, always compares both current & previous tick rotation; `AimUseItem` weight `15 -> 10` in ThreatShield; `SilentRotation` `3:0 -> 5:0` in punishments/en.yml
 ### update 17
 - FIX: Removed field initialisers on config-loaded fields in `ThreatShield` and `HoneypotBot` so `shield.threshold` and `honeypot.*` config values actually apply on join
 - FIX: Includes update 16 static `ExemptList` fix (safe directly on top of update 15)
