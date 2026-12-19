@@ -1,4 +1,5 @@
-# C-Flare v7 Punishments — 1:1 Immediate Alerts + Active Auto-Ban (works even on OP/Creative unless bypassed)
+# C-Flare v11 Punishments — Full Hardened Core + Custom Behavioral Suite
+# Every check alerts promptly and escalates automatically (works on OP/Creative unless bypassed).
 
 Punishments:
   Simulation:
@@ -10,29 +11,30 @@ Punishments:
       - "TimerLimit"
       - "NoFall"
     commands:
-      - "20:15 [alert]"
+      - "5:5 [alert]"
       - "1:1 [log]"
-      - "40:40 [webhook]"
-      - "40:40 [proxy]"
+      - "15:15 [webhook]"
+      - "15:15 [proxy]"
+      - "25:0 cflare tempban %player% 12h Movement/Simulation exploit (C-Flare)"
   Knockback:
     remove-violations-after: 300
     checks:
       - "Knockback"
       - "Explosion"
     commands:
-      - "3:3 [alert]"
+      - "1:1 [alert]"
       - "1:1 [log]"
-      - "10:10 [webhook]"
-      - "10:10 [proxy]"
+      - "3:3 [webhook]"
+      - "5:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
   Post:
     remove-violations-after: 300
     checks:
       - "Post"
     commands:
-      - "10:10 [alert]"
+      - "3:3 [alert]"
       - "1:1 [log]"
-      - "20:20 [webhook]"
-      - "20:20 [proxy]"
+      - "10:10 [webhook]"
+      - "15:0 cflare tempban %player% 12h Post packet exploit (C-Flare)"
   BadPackets:
     remove-violations-after: 300
     checks:
@@ -41,10 +43,10 @@ Punishments:
       - "PacketOrder"
       - "Crash"
     commands:
-      - "10:10 [alert]"
+      - "3:3 [alert]"
       - "1:1 [log]"
-      - "20:20 [webhook]"
-      - "20:20 [proxy]"
+      - "10:10 [webhook]"
+      - "12:0 cflare tempban %player% 1d BadPackets exploit (C-Flare)"
   Reach:
     remove-violations-after: 300
     checks:
@@ -82,10 +84,10 @@ Punishments:
       - "Chat"
       - "Exploit"
     commands:
-      - "3:3 [alert]"
+      - "2:2 [alert]"
       - "1:1 [log]"
-      - "10:10 [webhook]"
-      - "10:10 [proxy]"
+      - "6:6 [webhook]"
+      - "10:0 cflare tempban %player% 12h Exploiting detected (C-Flare)"
   Combat:
     remove-violations-after: 300
     checks:
@@ -97,7 +99,7 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "5:5 [webhook]"
+      - "3:3 [webhook]"
   SilentRotation:
     remove-violations-after: 600
     checks:
@@ -118,6 +120,7 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
+      - "5:0 cflare tempban %player% 12h AutoClicker detected (C-Flare)"
   Honeypot:
     remove-violations-after: 600
     checks:
@@ -168,3 +171,61 @@ Punishments:
       - "1:1 [webhook]"
       - "1:1 [proxy]"
       - "3:0 cflare tempban %player% 1d AutoMace detected (C-Flare)"
+  TriggerBot:
+    remove-violations-after: 300
+    checks:
+      - "TriggerBot"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "3:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"
+  VelocityCheck:
+    remove-violations-after: 300
+    checks:
+      - "VelocityCheck"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "3:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+  KeepSprint:
+    remove-violations-after: 300
+    checks:
+      - "KeepSprint"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 12h KeepSprint detected (C-Flare)"
+  AutoTotem:
+    remove-violations-after: 300
+    checks:
+      - "AutoTotem"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "3:0 cflare tempban %player% 1d AutoTotem detected (C-Flare)"
+  Criticals:
+    remove-violations-after: 300
+    checks:
+      - "Critical"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "3:0 cflare tempban %player% 1d Criticals detected (C-Flare)"
+  DoomsDayExtra:
+    remove-violations-after: 300
+    checks:
+      - "ChestStealer"
+      - "AutoArmor"
+      - "NoSwing"
+      - "FastPlace"
+      - "Blink"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "3:0 cflare tempban %player% 1d Exploiting detected (C-Flare)"

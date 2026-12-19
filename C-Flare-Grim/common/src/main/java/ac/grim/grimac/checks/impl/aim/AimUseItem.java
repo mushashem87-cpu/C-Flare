@@ -21,7 +21,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUs
 @CheckData(name = "AimUseItem", stableKey = "cflare.aim.use_item_spoof",
         description = "USE_ITEM packet carried a silent rotation that diverged sharply from camera rotation", decay = 0.0)
 public class AimUseItem extends Check implements PacketReceiveListener {
-    private static final double SEVERE_ANGLE_DEG = 10.0;
+    private static final double SEVERE_ANGLE_DEG = 6.0;
 
     private boolean pending = false;
     private float useYaw = 0.0f;
@@ -62,7 +62,7 @@ public class AimUseItem extends Check implements PacketReceiveListener {
             } else {
                 // Immediate pre-tick check against last known movement rotation
                 double instantDiff = SnapBackMath.angularDistance(yaw, pitch, player.yaw, player.pitch);
-                if (instantDiff >= 25.0) {
+                if (instantDiff >= 15.0) {
                     String itemKey = player.inventory.getHeldItem().getType().getName().getKey();
                     if (flag("instant-spoof diff=" + Math.round(instantDiff * 10.0) / 10.0 + " item=" + itemKey) && shouldModifyPackets()) {
                         event.setCancelled(true);

@@ -44,7 +44,7 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
 
     // config
     private boolean enabled = true;
-    private double distance = 3.0;
+    private double distance = 3.2;
     private long combatMs = 6000L;
     private double minAngle = 50.0;
 
@@ -72,7 +72,7 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     public void onReload(@NotNull ConfigManager config) {
         super.onReload(config);
         enabled = config.getBooleanElse("honeypot.enabled", true);
-        distance = clamp(config.getDoubleElse("honeypot.distance", 3.0), 2.0, 4.5);
+        distance = clamp(config.getDoubleElse("honeypot.distance", 3.2), 2.5, 4.5);
         combatMs = Math.max(2000L, (long) (config.getDoubleElse("honeypot.combat-seconds", 6.0) * 1000.0));
         minAngle = clamp(config.getDoubleElse("honeypot.min-angle", 50.0), 35.0, 120.0);
     }
@@ -196,7 +196,7 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
         float yaw = clientYaw + 180.0f + sway;
         return new double[]{
                 clientX + HoneypotMath.forwardX(yaw) * distance,
-                clientY,
+                clientY + 0.5,
                 clientZ + HoneypotMath.forwardZ(yaw) * distance
         };
     }

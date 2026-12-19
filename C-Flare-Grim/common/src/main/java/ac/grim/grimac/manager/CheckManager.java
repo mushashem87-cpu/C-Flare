@@ -8,11 +8,22 @@ import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.impl.autoclicker.AutoClickerA;
 import ac.grim.grimac.checks.impl.autoclicker.AutoClickerB;
 import ac.grim.grimac.checks.impl.autoclicker.ClickTracker;
+import ac.grim.grimac.checks.impl.aim.AimAssistTracker;
+import ac.grim.grimac.checks.impl.aim.AimInvalid;
+import ac.grim.grimac.checks.impl.aim.AimSnappy;
 import ac.grim.grimac.checks.impl.aim.AimEntropy;
 import ac.grim.grimac.checks.impl.aim.AimSilent;
 import ac.grim.grimac.checks.impl.aim.AimUseItem;
 import ac.grim.grimac.checks.impl.combat.AuraSwitch;
+import ac.grim.grimac.checks.impl.combat.CriticalA;
+import ac.grim.grimac.checks.impl.combat.NoSwingA;
+import ac.grim.grimac.checks.impl.combat.KeepSprintA;
+import ac.grim.grimac.checks.impl.combat.TriggerBotA;
+import ac.grim.grimac.checks.impl.combat.VelocityCheckA;
 import ac.grim.grimac.checks.impl.inventory.InventoryMoveA;
+import ac.grim.grimac.checks.impl.inventory.AutoArmorA;
+import ac.grim.grimac.checks.impl.inventory.AutoTotemA;
+import ac.grim.grimac.checks.impl.inventory.ChestStealerA;
 import ac.grim.grimac.checks.impl.inventory.InventoryMoveB;
 import ac.grim.grimac.checks.impl.inventory.SilentSwap;
 import ac.grim.grimac.checks.impl.combat.HoneypotBot;
@@ -46,6 +57,7 @@ import ac.grim.grimac.checks.impl.misc.ClientBrand;
 import ac.grim.grimac.checks.impl.misc.GhostBlockMitigation;
 import ac.grim.grimac.checks.impl.misc.Post;
 import ac.grim.grimac.checks.impl.misc.TransactionOrder;
+import ac.grim.grimac.checks.impl.movement.BlinkA;
 import ac.grim.grimac.checks.impl.movement.NoSlow;
 import ac.grim.grimac.checks.impl.movement.PredictionRunner;
 import ac.grim.grimac.checks.impl.movement.SetbackBlocker;
@@ -57,6 +69,7 @@ import ac.grim.grimac.checks.impl.prediction.GroundSpoof;
 import ac.grim.grimac.checks.impl.prediction.OffsetHandler;
 import ac.grim.grimac.checks.impl.prediction.Phase;
 import ac.grim.grimac.checks.impl.scaffolding.*;
+import ac.grim.grimac.checks.impl.scaffolding.FastPlaceA;
 import ac.grim.grimac.checks.impl.sprint.*;
 import ac.grim.grimac.checks.impl.timer.*;
 import ac.grim.grimac.checks.impl.vehicle.*;
@@ -197,9 +210,22 @@ public class CheckManager implements BasicReloadable {
                 .put(FastStab.class, new FastStab(player))
                 .put(HoneypotBot.class, new HoneypotBot(player))
                 .put(AuraSwitch.class, new AuraSwitch(player))
+                .put(TriggerBotA.class, new TriggerBotA(player))
+                .put(VelocityCheckA.class, new VelocityCheckA(player))
+                .put(KeepSprintA.class, new KeepSprintA(player))
+                .put(CriticalA.class, new CriticalA(player))
+                .put(AutoTotemA.class, new AutoTotemA(player))
+                .put(AutoArmorA.class, new AutoArmorA(player))
+                .put(ChestStealerA.class, new ChestStealerA(player))
+                .put(NoSwingA.class, new NoSwingA(player))
+                .put(FastPlaceA.class, new FastPlaceA(player))
+                .put(BlinkA.class, new BlinkA(player))
                 .put(AimSilent.class, new AimSilent(player))
                 .put(AimUseItem.class, new AimUseItem(player))
                 .put(AimEntropy.class, new AimEntropy(player))
+                .put(AimAssistTracker.class, new AimAssistTracker(player))
+                .put(AimInvalid.class, new AimInvalid(player))
+                .put(AimSnappy.class, new AimSnappy(player))
                 .put(InventoryMoveA.class, new InventoryMoveA(player))
                 .put(InventoryMoveB.class, new InventoryMoveB(player))
                 .put(SilentSwap.class, new SilentSwap(player))

@@ -1,5 +1,5 @@
 # \u00BB is » (double >>), ANSI and UTF-8 interpret this differently... you may even see ? due to this
-prefix: "&#5C0010\u2726 <gradient:#800000:#E8294A><bold>C-Flare</bold></gradient> &#5C0010\u2726 &8\u00BB"
+prefix: "&#8B0000<bold>C-FLARE</bold> &8|"
 
 alerts-enabled: "%prefix% &fAlerts enabled"
 alerts-disabled: "%prefix% &fAlerts disabled"
@@ -54,13 +54,13 @@ webhook-test-failed: "Discord webhook test failed!"
 # %brand_safe% - client brand (sanitized), %version% - client version
 # %world% %x% %y% %z% - where the player is, %gamemode% - his game mode
 # ============================================================================
-alerts-format: "%prefix% &f%player% &8\u00BB <hover:show_text:\"&#800000<bold>%check_name%%experimental%</bold> &8\u2022 %severity%<newline>&8Description: &f%description%<newline>&8----------------------<newline>&7Player: &f%player% &8| &7Ping: %ping_colored% &8| &7TPS: %tps_colored%<newline>&7Client: &f%brand_safe% &8(&f%version%&8)<newline>&7World: &f%world% &8@ &f%x% %y% %z% &8| &7Mode: &f%gamemode%<newline>&7Violations: &#A02030%vl% &8[%vl_bar%&8]<newline>&8----------------------<newline>&#A02030Click &7to spectate &f%player%\"><click:run_command:'/cflare spectate %player%'>&#800000<bold>%check_name%%experimental%</bold></click></hover> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
-alerts-format-proxy: "%prefix% &8[&#A02030proxy&8] &f%player% &8\u00BB &#800000<bold>%check_name%%experimental%</bold> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
+alerts-format: "%prefix% &f%player% &8› <hover:show_text:\"&#C0392B<bold>%check_name%%experimental%</bold> &8· %severity%<newline>&7%description%<newline>&8────────────────────<newline>&7Player: &f%player%  &8|  &7Mode: &f%gamemode%<newline>&7Ping: %ping_colored%  &8|  &7TPS: %tps_colored%<newline>&7Client: &f%brand_safe% &8(&f%version%&8)<newline>&7Location: &f%world% &8(%x%, %y%, %z%)<newline>&7Violations: &#E74C3C%vl% &8[%vl_bar%&8]<newline>&8────────────────────<newline>&7Click to spectate &f%player%\"><click:run_command:'/cflare spectate %player%'>&#C0392B<bold>%check_name%%experimental%</bold></click></hover> &8[&fVL %vl%&8] &8[%severity%&8] &7%verbose%"
+alerts-format-proxy: "%prefix% &8[&7PROXY&8] &f%player% &8› &#C0392B<bold>%check_name%%experimental%</bold> &8[&fVL %vl%&8] &8[%severity%&8] &7%verbose%"
 # Violations (inside the active window) at which the alert severity label changes
 alerts-severity:
-    medium: 10
-    high: 30
-    critical: 60
+    medium: 3
+    high: 6
+    critical: 12
 experimental-symbol: "*"
 
 profile:

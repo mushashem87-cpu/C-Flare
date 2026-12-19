@@ -25,7 +25,7 @@ public class ThreatShield extends GrimProcessor {
     private static final double CORROBORATION_MULTIPLIER = 1.5;
 
     private boolean enabled = true;
-    private double threshold = 30.0;
+    private double threshold = 25.0;
     private double windowSeconds = 300.0;
     private double singleCap = 0.6;
     private List<String> ladder = DEFAULT_LADDER;
@@ -46,7 +46,7 @@ public class ThreatShield extends GrimProcessor {
         super.onReload(config);
         this.config = config;
         enabled = config.getBooleanElse("shield.enabled", true);
-        threshold = Math.max(10.0, config.getDoubleElse("shield.threshold", 30.0));
+        threshold = Math.max(10.0, config.getDoubleElse("shield.threshold", 25.0));
         windowSeconds = Math.max(30.0, config.getDoubleElse("shield.window-seconds", 300.0));
         singleCap = Math.max(0.1, Math.min(1.0, config.getDoubleElse("shield.single-check-cap", 0.6)));
         List<String> configured = config.getStringListElse("shield.ladder", new ArrayList<>());
@@ -132,7 +132,8 @@ public class ThreatShield extends GrimProcessor {
         else if (name.equals("BadPacketsJ") || name.startsWith("AimUseItem")) def = 15.0;
         else if (name.startsWith("Hitboxes") || name.startsWith("AimSilent") || name.startsWith("SilentSwap")
                 || name.startsWith("MaceA") || name.startsWith("MaceB") || name.startsWith("MaceD")) def = 12.0;
-        else if (name.startsWith("Reach") || name.startsWith("AuraSwitch")) def = 10.0;
+        else if (name.startsWith("Reach") || name.startsWith("AuraSwitch") || name.startsWith("AimAssistTracker") || name.startsWith("AimInvalid") || name.startsWith("AimSnappy") || name.startsWith("TriggerBot") || name.startsWith("AutoTotem")) def = 10.0;
+        else if (name.startsWith("VelocityCheck") || name.startsWith("KeepSprint") || name.startsWith("Critical") || name.startsWith("ChestStealer") || name.startsWith("AutoArmor") || name.startsWith("NoSwing") || name.startsWith("FastPlace") || name.startsWith("Blink")) def = 8.0;
         else if (name.startsWith("InventoryMove") || name.startsWith("MultiActionsC") || name.startsWith("MultiActionsD")) def = 8.0;
         else if (name.startsWith("AutoClickerA")) def = 6.0;
         else if (name.startsWith("AimEntropy") || name.startsWith("Aim")) def = 4.0;
@@ -145,7 +146,7 @@ public class ThreatShield extends GrimProcessor {
         String playerName = player.getName();
         int strike = BanManager.INSTANCE.addStrike(player.getUniqueId());
         String step = ladder.get(Math.min(strike - 1, ladder.size() - 1)).trim();
-        String reason = "Cheating detected (C-Flare Shield v3, strike " + strike + ")";
+        String reason = "Cheating detected (C-Flare Shield v6, strike " + strike + ")";
 
         String command;
         if (step.equalsIgnoreCase("kick")) {

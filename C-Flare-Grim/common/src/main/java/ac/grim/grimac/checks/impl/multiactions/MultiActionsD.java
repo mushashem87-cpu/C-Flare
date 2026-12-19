@@ -34,6 +34,8 @@ public class MultiActionsD extends Check implements PacketReceiveListener {
         // Don't cancel this packet, because it won't do anything except for making chests
         // look like they are still open (desynced),
         // and it can cause incompatibility issues with plugins
-        flag(V.write(verbose()).bool(sprinting).bool(sneaking).bool(input));
+        if (flag(V.write(verbose()).bool(sprinting).bool(sneaking).bool(input)) && shouldModifyPackets()) {
+            player.getSetbackTeleportUtil().executeNonSimulatingSetback();
+        }
     }
 }
