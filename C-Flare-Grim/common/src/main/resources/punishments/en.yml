@@ -1,4 +1,4 @@
-# C-Flare v17 Punishments — Hard on Cheats, Fair to Legit / Touch Launcher Players
+# C-Flare v20 Punishments — Hard on Cheats, Fair to Legit / Touch Launcher Players
 # Hard exploits ban decisively; chat/UI floods kick; heuristic checks require repeated evidence.
 
 Punishments:
@@ -6,16 +6,41 @@ Punishments:
     remove-violations-after: 300
     checks:
       - "Simulation"
-      - "GroundSpoof"
-      - "Timer"
-      - "TimerLimit"
-      - "NoFall"
     commands:
       - "5:5 [alert]"
       - "1:1 [log]"
       - "15:15 [webhook]"
       - "15:15 [proxy]"
-      - "25:0 cflare tempban %player% 12h Movement/Simulation exploit (C-Flare)"
+      - "25:0 cflare tempban %player% 12h Speed/Fly (Simulation) detected (C-Flare)"
+  Timer:
+    remove-violations-after: 300
+    checks:
+      - "Timer"
+      - "TimerLimit"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
+      - "15:15 [proxy]"
+      - "25:0 cflare tempban %player% 12h Timer detected (C-Flare)"
+  GroundSpoof:
+    remove-violations-after: 300
+    checks:
+      - "GroundSpoof"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
+      - "25:0 cflare tempban %player% 12h GroundSpoof detected (C-Flare)"
+  NoFall:
+    remove-violations-after: 300
+    checks:
+      - "NoFall"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
+      - "25:0 cflare tempban %player% 12h NoFall detected (C-Flare)"
   Knockback:
     remove-violations-after: 300
     checks:
@@ -25,7 +50,7 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
-      - "6:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+      - "12:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
   Post:
     remove-violations-after: 300
     checks:
@@ -189,7 +214,7 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "2:2 [webhook]"
-      - "5:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+      - "10:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
   KeepSprint:
     remove-violations-after: 300
     checks:
@@ -217,19 +242,51 @@ Punishments:
       - "1:1 [log]"
       - "2:2 [webhook]"
       - "5:0 cflare tempban %player% 1d Criticals detected (C-Flare)"
-  DoomsDayExtra:
+  ChestStealer:
     remove-violations-after: 300
     checks:
       - "ChestStealer"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d ChestStealer detected (C-Flare)"
+  AutoArmor:
+    remove-violations-after: 300
+    checks:
       - "AutoArmor"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d AutoArmor detected (C-Flare)"
+  NoSwing:
+    remove-violations-after: 300
+    checks:
       - "NoSwing"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d NoSwing (Killaura) detected (C-Flare)"
+  FastPlace:
+    remove-violations-after: 300
+    checks:
       - "FastPlace"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d FastPlace / Scaffold detected (C-Flare)"
+  Blink:
+    remove-violations-after: 300
+    checks:
       - "Blink"
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
-      - "6:0 cflare tempban %player% 1d Exploiting detected (C-Flare)"
+      - "6:0 cflare tempban %player% 1d Blink / FakeLag detected (C-Flare)"
   InvalidRotation:
     remove-violations-after: 600
     checks:
@@ -284,7 +341,16 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "2:2 [webhook]"
-      - "4:0 cflare tempban %player% 1d AutoCrystal / ID-Predict detected (C-Flare)"
+      - "4:0 cflare tempban %player% 1d AutoCrystal detected (C-Flare)"
+  PingSpoofGuard:
+    remove-violations-after: 300
+    checks:
+      - "PingSpoof"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d PingSpoof detected (C-Flare)"
   BacktrackGuard:
     remove-violations-after: 300
     checks:

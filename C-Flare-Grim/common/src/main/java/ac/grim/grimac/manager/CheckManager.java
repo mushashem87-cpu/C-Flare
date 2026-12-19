@@ -20,6 +20,7 @@ import ac.grim.grimac.checks.impl.combat.SwingOrder;
 import ac.grim.grimac.checks.impl.scaffolding.ScaffoldSnap;
 import ac.grim.grimac.checks.impl.combat.CrystalAura;
 import ac.grim.grimac.checks.impl.combat.Backtrack;
+import ac.grim.grimac.checks.impl.cflare.PingSpoof;
 import ac.grim.grimac.checks.impl.cflare.ActionSpam;
 import ac.grim.grimac.checks.impl.cflare.AttackBurst;
 import ac.grim.grimac.checks.impl.cflare.BlockBurst;
@@ -281,6 +282,7 @@ public class CheckManager implements BasicReloadable {
                 .put(ScaffoldSnap.class, new ScaffoldSnap(player))
                 .put(CrystalAura.class, new CrystalAura(player))
                 .put(Backtrack.class, new Backtrack(player))
+                .put(PingSpoof.class, new PingSpoof(player))
                 .put(InventoryMoveA.class, new InventoryMoveA(player))
                 .put(InventoryMoveB.class, new InventoryMoveB(player))
                 .put(SilentSwap.class, new SilentSwap(player))

@@ -10,7 +10,13 @@ Made in IRAQ - CloudFlareiq
 5. Say plainly what was NOT tested.
 6. `Check.onReload` runs INSIDE the Check constructor (before the subclass fields are initialised). Never use an instance field object (null there) or an initialiser on a config-loaded field (it overwrites the value) in onReload. Use static holders or no initialiser.
 
-## PROGRESS (update 18 — Live Log Verified Fix)
+## PROGRESS (update 20 — MERGED: Claude + ChatGPT + C-Flare fixes)
+- [x] **CrystalAura v2 (Claude):** ping-adaptive `id-predict` (`dt < 0.6*refPing - 15`, `refPing >= 40 ms`, 2 events, only rule that cancels), `robotic-response` (`dt - ping` mean < 60 ms, std < 4.5 ms, range < 16 ms over 8 breaks x 2 windows), `multi-crystal` (3 distinct crystals / 60 ms, 2 events).
+- [x] **ThreatShield v10 (merged):** 12 s join grace (x0.35 on non-hard heuristics), 6 s lag-burst dampening (x0.6 on timing heuristics after Blink/Timer), never dampens Honeypot / PingSpoof / Backtrack / CrystalAura, exact labels (`Timer`, `Speed / Fly (Simulation)`, `GroundSpoof`, `NoFall`, `Blink / FakeLag`, `ChestStealer`, `AutoArmor`, `Criticals`), `static volatile ConfigManager CONFIG` (strict Rule #6), `Set<String> hardEvidenceChecks` (requires >= 2 distinct hard-evidence checks for Shield hard-evidence-only escalation, preventing duplicate Honeypot double-bans), and `"UnknownCheck"` fallback instead of generic `"Cheating"`.
+- [x] **punishments/en.yml v20 (fixed):** kept real auto-bans active (did NOT turn C-Flare into alert-only), split `Simulation`, `Timer`, `GroundSpoof`, `NoFall`, `ChestStealer`, `AutoArmor`, `NoSwing`, `FastPlace`, `Blink` into exact groups, AND **restored `- "TimerLimit"`** inside the new `Timer` group (was accidentally dropped when split from `Simulation`).
+- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox, only JRE 17), live Paper 1.21.11 server, real cheat clients, touch launcher clients.
+
+## PROGRESS (update 19 — Exact Cheat Labels + PingSpoof)
 - [x] Build fix: AimInvalid no longer uses `RotationUpdate#getTo()` (does not exist in this Grim version)
 - [x] 15 packet guards in `checks/impl/cflare` (flood / burst / invalid packets)
 - [x] Includes update 16 fix (`ExemptList` static) so this single zip applies cleanly directly on top of update 15
@@ -32,6 +38,27 @@ Made in IRAQ - CloudFlareiq
 - [ ] NOT tested: full Gradle build, Java compilation in sandbox (only JRE 17 available, no `javac`), a live server, real cheat clients, touch launcher clients
 
 ## BUGS found & fixed
+### update 20 (driven by `lates5t.log` 22:01-22:21 + client `latestlog.txt`, 2026-12-19)
+Client log shows the tester ran `automace`, `cloudflare_autolunge`, `optimalaim`, `spear-hitboxes`, `kindscrystaloptimizer`, `quickthrow`, `aligner`, `dd`, `ilk-modum`.
+Server log was still on Shield v8 (generic `Cheating detected (... v8)` reasons) - v9 labels shipped in update 19 and are not re-tested live here.
+1. **CrystalAura false-ban risk (CONFIRMED by reasoning, not by a legit player report):** `ID_PREDICT_MS = 25` and `FAST_BREAK_MS = 75` were absolute. A legit player who holds attack while placing crystals (click already queued, crosshair already on the spot) has `dt = RTT + 0..one click interval`. On 5-20 ms ping that is `dt` 10-80 ms -> flagged, attack cancelled, 1d ban at VL4 (`CrystalGuard 4:0`). Bots, however, answer the spawn packet with a *constant* delay (log: `36, 39, 42, 38 ms` at ping 9-12 = `dt - ping` = 27/30/33/29 ms, std ~3 ms), while human spam is spread over the whole click interval (std >= 8 ms). v2 uses the spread, plus an impossible-vs-ping rule that only fires when ping >= 40 ms (attack arrived before the spawn could even reach the client).
+2. **Join lag-burst flags (log 22:05:32, 22:07:48, 22:12:02):** `BlinkA burst=10 in 27-75ms` and `TimerLimit VL 5` on *every* join within 2-6 s (phone-hosted server, chunk load stall). Not a ban by themselves, but they fed the Shield (`Blink` weight 8) and the shared `Simulation` punishment group. Fixed with Shield join grace + lag-burst dampening.
+3. **Generic ban reasons (rule 5 violation):** `Timer`, `TickTimer`, `Simulation`, `GroundSpoof`, `NoFall` all showed `Movement/Simulation exploit (C-Flare)` (log #8FGGN8, #HQXKFU, #45HLAJ, #L7SS64, #FK8GTJ); `Blink`, `NoSwing`, `FastPlace`, `ChestStealer`, `AutoArmor` all showed `Exploiting detected`. Split into one group per cheat in `en.yml`.
+4. **Double punishment for one event (log 22:13:35, 22:15:04) - OBSERVED, NOT CHANGED:** Shield ban (generic v8 reason, strike +1) and the `Honeypot` group ban (`2:0 7d`) fire in the same second, so one cheat can burn a Shield strike and a group ban together. Grim's punishment groups run outside the Shield and the strike store (`BanManager`) is not in the update zip, so this cannot be fixed safely here. Listed under FUTURE IDEAS.
+5. **Not changed on purpose:** `Hitboxes` on `end_crystal` x6 in one tick (22:09:25) is consistent with a multi-target aura and `Hitboxes 4:0` stays. CrystalAura v2 now also names this pattern `multi-crystal`.
+### update 19 (driven by long live playtest logs 22:10-22:21, 2026-12-19)
+- **Live proof update 18 fixed everything:** **ZERO** `AimUseItem` false flags across the entire 12-minute session! Real catches:
+  - `AntiKB` + `VelocityCheckA` -> banned `Anti-Knockback detected`
+  - `CrystalAura` (`36-42 ms` at `9 ms` ping!) -> banned `AutoCrystal / ID-Predict detected`
+  - `KeepSprintA` (`kept=100-101%`) -> banned `KeepSprint detected`
+  - `Honeypot [invis]` (`angle=51-96deg`, `multi-bot`) -> caught `AutoMace` every single time while completely invisible
+  - `AimSilent`, `AimSnap`, `AimSnappy`, `AimAssistTracker`, `BadPacketsJ`, `Simulation`, `FastBreak`, `GroundSpoof`, `TickTimer`, `BlinkA` all caught real cheats!
+- **Improvements shipped in update 19:**
+  1. `ThreatShield v9`: ban reason now displays the **exact dominant cheat label** (`AutoMace`, `PingSpoof`, `Killaura (Honeypot)`, `AutoCrystal`, `SilentRotation`, `Anti-Knockback`, `KeepSprint`, `Scaffold / AutoBridge`, `Backtrack / FakeLag`, etc.) instead of generic `"Cheating detected"`, and logs the top 3 check scores to console.
+  2. New `PingSpoof` check (`checks/impl/cflare/PingSpoof.java`): detects inflated KeepAlive ping vs real Transaction ping (`diff >= 180 ms` & `ratio >= 2.0` across `buffer >= 4.0`). Registered in `CheckManager`, `ThreatShield`, and `punishments/en.yml` (`PingSpoofGuard`, `4:0` 1d ban `"PingSpoof detected (C-Flare)"`).
+  3. `CrystalAura`: tightened `FAST_BREAK_MS` from `95 -> 75 ms` (live AutoCrystal was `36-42 ms`; borderline hits were `87-88 ms`).
+  4. **Crystal-PvP Obsidian Wall AntiKB Fix:** `VelocityCheckA` now skips when `horizontalCollision` / `verticalCollision` is true (buffer `2.0 -> 4.0`, ratio `0.35 -> 0.30`). `punishments/en.yml` raised `Knockback` `6:0 -> 12:0` and `VelocityCheck` `5:0 -> 10:0` because standing against obsidian while breaking a crystal caused false `AntiKB` `.072636` offsets.
+
 ### update 18 (PROVEN by live server logs 21:44-21:48, 2026-12-19)
 - **Live proof update 17 built & worked:** ZERO NullPointerExceptions, and invisible Honeypot v3 caught `AutoMace` at `21:45:03` (`angle=65deg, bot#1=2.7b, invis`) and `21:45:09` (`angle=85deg, bot#1=2.7b, invis`), banning `#U8NBRD`!
 - **ROOT CAUSE of false bans without cheats (`#DT5NKF`, `#G4F3K5`, `#JMVBKU`, `#62E2PZ`):**
@@ -96,6 +123,10 @@ cflare-exempt:
 ```
 
 ## FUTURE IDEAS
+- One-event-one-punishment: let `BanManager` remember the last ban time so Shield and the Grim punishment groups do not both ban (and burn a strike) in the same second
+- Spear / Lunge automation check (`cloudflare_autolunge` was in the tester's client): needs the 1.21.11 spear attack-range / lunge API from the full Grim source, which the update zip does not include
+- Strike decay in `BanManager` (strikes never expire, so 3 old false flags could still end in a permanent ban)
+- Crystal-PvP `look-vs-target` check: attacking a crystal while the crosshair is > 25 deg off its box (needs `compensatedEntities` API)
 - Per-check tuning command in game (`/cflare tune <check> <value>`) so thresholds change without a rebuild
 - Evidence log: last 5 s of packets written to a file when a ban fires, for appeals
 - Discord webhook message with the check, VL and the Shield score breakdown
@@ -104,6 +135,14 @@ cflare-exempt:
 - Entropy / kurtosis check on combat rotation deltas (companion to `AimEntropy`)
 
 ## CHANGELOG
+### update 20
+- CRYSTALAURA v2: ping-adaptive impossible-reaction rule (ping >= 40 ms), robotic `dt - ping` statistics (mean < 60 ms, std < 5 ms, 6+ samples), multi-crystal burst (3 distinct crystals / 60 ms, 2 events). Removed absolute 25 ms / 75 ms rules (false-ban risk for hold-click players). Attack cancel only on the impossible-vs-ping rule. Ban reason `CrystalGuard` is now just `AutoCrystal detected (C-Flare)`.
+- SHIELD v10: 12 s join grace (x0.35 on non-hard heuristics; PingSpoof / Backtrack / CrystalAura / Honeypot exempt), 6 s lag-burst dampening (x0.6, packet-timing heuristics only) after Blink/Timer flags, exact labels (Timer, Speed / Fly (Simulation), GroundSpoof, NoFall, Blink / FakeLag, ChestStealer, AutoArmor, Criticals)
+- PUNISHMENTS v20: separate groups + exact ban reasons for Simulation, Timer, GroundSpoof, NoFall, Blink, NoSwing, FastPlace, ChestStealer, AutoArmor
+### update 19
+- SHIELD v9: Exact dominant cheat label in ban reasons (`AutoMace`, `PingSpoof`, `Killaura (Honeypot)`, `AutoCrystal`, `SilentRotation`, etc.) + top-3 score breakdown in console logs
+- NEW: `PingSpoof` check (KeepAlive vs Transaction ping inflation detector) + `PingSpoofGuard` punishment group
+- TUNING: `CrystalAura` `FAST_BREAK_MS` tightened `95 -> 75 ms` based on live playtest data
 ### update 18
 - FIX: Removed broken `AimUseItem` pre-tick `instant-spoof` check that falsely banned legit `wind_charge` / eating / camera flicks (#DT5NKF, #G4F3K5, #JMVBKU)
 - TUNING: `AimUseItem` threshold `6 -> 12 deg` with `buffer >= 2.0`, always compares both current & previous tick rotation; `AimUseItem` weight `15 -> 10` in ThreatShield; `SilentRotation` `3:0 -> 5:0` in punishments/en.yml

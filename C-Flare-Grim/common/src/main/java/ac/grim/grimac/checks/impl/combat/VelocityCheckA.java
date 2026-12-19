@@ -14,6 +14,10 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 /**
  * Direct Velocity / Anti-Knockback ratio detector (catches DoomsDay / packet Velocity reducers).
  * Compares server-sent knockback vector with the player's actual movement displacement in the next ticks.
+ * <p>
+ * Crystal-PvP obsidian wall fix (update 19): skips when the player is colliding against a block/wall
+ * (horizontalCollision / verticalCollision / clientClaimsLastOnGroundPos) and uses buffer >= 4.0 so
+ * legitimate players pushed into obsidian/corners during Crystal PvP never get false-flagged.
  */
 @CheckData(name = "VelocityCheckA", stableKey = "cflare.combat.velocity_ratio",
         description = "Took significantly less knockback than sent by the server", decay = 0.02)
@@ -47,7 +51,8 @@ public class VelocityCheckA extends Check implements PacketSendListener, Positio
     @Override
     public void onPositionUpdate(PositionUpdate update) {
         if (!pending || update.isTeleport() || player.disableGrim
-                || player.wasTouchingWater || player.wasTouchingLava || player.inVehicle() || player.isGliding) {
+                || player.wasTouchingWater || player.wasTouchingLava || player.inVehicle() || player.isGliding
+                || player.horizontalCollision || player.verticalCollision) {
             pending = false;
             return;
         }
@@ -63,15 +68,15 @@ public class VelocityCheckA extends Check implements PacketSendListener, Positio
         double actualXZ = Math.hypot(dx, dz);
 
         // Wait until at least 2 ticks after server packet (allows ping absorption)
-        if (waitTicks >= 2 && actualXZ < expectedXZ * 0.35 && dy < expectedY * 0.35) {
+        if (waitTicks >= 2 && actualXZ < expectedXZ * 0.30 && dy < expectedY * 0.30) {
             buffer += 1.0;
-            if (buffer >= 2.0) {
+            if (buffer >= 4.0) {
                 flag("xz=" + Math.round((actualXZ / Math.max(0.01, expectedXZ)) * 100) + "% y="
                         + Math.round((dy / Math.max(0.01, expectedY)) * 100) + "%");
-                buffer = 0.5;
+                buffer = 1.5;
             }
             pending = false;
-        } else if (actualXZ >= expectedXZ * 0.6 || dy >= expectedY * 0.6) {
+        } else if (actualXZ >= expectedXZ * 0.55 || dy >= expectedY * 0.55) {
             buffer = Math.max(0.0, buffer - 0.5);
             pending = false;
         }
