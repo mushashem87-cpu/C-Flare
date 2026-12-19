@@ -1,5 +1,5 @@
-# C-Flare v15 Punishments — Full Hardened Core + Custom Behavioral Suite
-# Every check alerts promptly and escalates automatically (works on OP/Creative unless bypassed).
+# C-Flare v17 Punishments — Hard on Cheats, Fair to Legit / Touch Launcher Players
+# Hard exploits ban decisively; chat/UI floods kick; heuristic checks require repeated evidence.
 
 Punishments:
   Simulation:
@@ -25,7 +25,7 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
-      - "5:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+      - "6:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
   Post:
     remove-violations-after: 300
     checks:
@@ -56,7 +56,7 @@ Punishments:
       - "1:1 [log]"
       - "1:1 [webhook]"
       - "1:1 [proxy]"
-      - "3:0 cflare tempban %player% 1d Reach detected (C-Flare)"
+      - "4:0 cflare tempban %player% 1d Reach detected (C-Flare)"
   Hitboxes:
     remove-violations-after: 300
     checks:
@@ -66,7 +66,7 @@ Punishments:
       - "1:1 [log]"
       - "1:1 [webhook]"
       - "1:1 [proxy]"
-      - "3:0 cflare tempban %player% 1d Hitboxes detected (C-Flare)"
+      - "4:0 cflare tempban %player% 1d Hitboxes detected (C-Flare)"
   Misc:
     remove-violations-after: 300
     checks:
@@ -87,7 +87,7 @@ Punishments:
       - "2:2 [alert]"
       - "1:1 [log]"
       - "6:6 [webhook]"
-      - "10:0 cflare tempban %player% 12h Exploiting detected (C-Flare)"
+      - "12:0 cflare tempban %player% 12h Exploiting detected (C-Flare)"
   Combat:
     remove-violations-after: 300
     checks:
@@ -118,10 +118,10 @@ Punishments:
     checks:
       - "Autoclicker"
     commands:
-      - "1:1 [alert]"
+      - "2:2 [alert]"
       - "1:1 [log]"
-      - "3:3 [webhook]"
-      - "5:0 cflare tempban %player% 12h AutoClicker detected (C-Flare)"
+      - "4:4 [webhook]"
+      - "8:0 cflare tempban %player% 12h AutoClicker detected (C-Flare)"
   Honeypot:
     remove-violations-after: 600
     checks:
@@ -131,7 +131,7 @@ Punishments:
       - "1:1 [log]"
       - "1:1 [webhook]"
       - "1:1 [proxy]"
-      - "1:0 cflare tempban %player% 7d Killaura (Honeypot)"
+      - "2:0 cflare tempban %player% 7d Killaura (Honeypot)"
   InventoryMove:
     remove-violations-after: 300
     checks:
@@ -141,9 +141,9 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "2:2 [webhook]"
-      - "2:2 [proxy]"
-      - "4:0 cflare tempban %player% 12h InventoryMove detected (C-Flare)"
+      - "3:3 [webhook]"
+      - "3:3 [proxy]"
+      - "6:0 cflare tempban %player% 12h InventoryMove detected (C-Flare)"
   SilentSwap:
     remove-violations-after: 600
     checks:
@@ -151,8 +151,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "3:0 cflare tempban %player% 1d SilentSwap detected (C-Flare)"
+      - "2:2 [webhook]"
+      - "6:0 cflare tempban %player% 1d SilentSwap detected (C-Flare)"
   AuraSwitch:
     remove-violations-after: 300
     checks:
@@ -160,8 +160,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "3:0 cflare tempban %player% 1d AuraSwitch detected (C-Flare)"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d AuraSwitch detected (C-Flare)"
   Mace:
     remove-violations-after: 300
     checks:
@@ -169,9 +169,9 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "1:1 [proxy]"
-      - "3:0 cflare tempban %player% 1d AutoMace detected (C-Flare)"
+      - "2:2 [webhook]"
+      - "2:2 [proxy]"
+      - "5:0 cflare tempban %player% 1d AutoMace detected (C-Flare)"
   TriggerBot:
     remove-violations-after: 300
     checks:
@@ -179,8 +179,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "3:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"
   VelocityCheck:
     remove-violations-after: 300
     checks:
@@ -188,8 +188,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "3:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+      - "2:2 [webhook]"
+      - "5:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
   KeepSprint:
     remove-violations-after: 300
     checks:
@@ -197,8 +197,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "2:2 [webhook]"
-      - "4:0 cflare tempban %player% 12h KeepSprint detected (C-Flare)"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 12h KeepSprint detected (C-Flare)"
   AutoTotem:
     remove-violations-after: 300
     checks:
@@ -206,8 +206,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "3:0 cflare tempban %player% 1d AutoTotem detected (C-Flare)"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d AutoTotem detected (C-Flare)"
   Criticals:
     remove-violations-after: 300
     checks:
@@ -215,8 +215,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "3:0 cflare tempban %player% 1d Criticals detected (C-Flare)"
+      - "2:2 [webhook]"
+      - "5:0 cflare tempban %player% 1d Criticals detected (C-Flare)"
   DoomsDayExtra:
     remove-violations-after: 300
     checks:
@@ -228,8 +228,8 @@ Punishments:
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "1:1 [webhook]"
-      - "3:0 cflare tempban %player% 1d Exploiting detected (C-Flare)"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d Exploiting detected (C-Flare)"
   InvalidRotation:
     remove-violations-after: 600
     checks:
@@ -250,6 +250,16 @@ Punishments:
       - "1:1 [webhook]"
       - "1:1 [proxy]"
       - "2:0 cflare tempban %player% 7d Invalid position packets (C-Flare)"
+  InvalidSlot:
+    remove-violations-after: 600
+    checks:
+      - "SlotInvalid"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "2:0 cflare tempban %player% 3d Invalid hotbar slot packets (C-Flare)"
   PacketGuard:
     remove-violations-after: 300
     checks:
@@ -259,14 +269,24 @@ Punishments:
       - "ActionSpam"
       - "HotbarSpam"
       - "MessageFlood"
-      - "SlotInvalid"
       - "CreativeFlood"
       - "CloseFlood"
     commands:
       - "2:2 [alert]"
       - "1:1 [log]"
       - "5:5 [webhook]"
-      - "10:0 cflare tempban %player% 1d Packet flood / spam (C-Flare)"
+      - "12:0 cflare kick %player% &cToo many packets / spam (C-Flare)"
+  TimingGuard:
+    remove-violations-after: 300
+    checks:
+      - "AttackTiming"
+      - "ScaffoldRhythm"
+      - "AimConsistency"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d Automated timing / rhythm detected (C-Flare)"
   BurstGuard:
     remove-violations-after: 300
     checks:
@@ -279,4 +299,5 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
-      - "6:0 cflare tempban %player% 1d Killaura / Scaffold burst (C-Flare)"
+      - "8:0 cflare kick %player% &cSuspicious action burst (C-Flare)"
+      - "14:0 cflare tempban %player% 12h Killaura / Scaffold burst (C-Flare)"

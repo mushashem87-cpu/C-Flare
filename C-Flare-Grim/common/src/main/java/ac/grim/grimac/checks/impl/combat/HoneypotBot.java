@@ -20,26 +20,17 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Honeypot bots v2 (the classic "entity trap" used against killaura / multi-aura).
+ * Honeypot bots v3 (completely invisible entity trap against killaura / multi-aura).
  *
- * While a player is fighting, up to THREE fake player entities are sent to him only. They always stay BEHIND his view
- * direction (re-placed every tick: one straight behind, two behind-left / behind-right, at different distances, each
- * with its own sideways sway), so a human can neither aim at them nor see them. The server does not know these
- * entities, so the packets are sent silently and Grim's own entity tracking never sees them.
+ * While a player is fighting, up to THREE completely invisible fake player entities are sent to him only
+ * (EntityData 0x20 Invisible + Silent + NoGravity, unlisted from tab list, no armor/items, realistic random ping).
+ * They stay BEHIND his view direction with slow sway so a legit player can neither see nor aim at them, even in F5.
  *
- * Why several bots: an aura picks "the nearest entity in range" or "every entity in range". One bot at one distance
- * can be out of an aura's range or lose to a nearer target; three bots at three distances and three angles are much
- * harder to avoid, and an aura that hits two different bots inside one second is flagged as multi-aura.
- *
- * Flag: an attack / interact packet that targets a bot while the look direction (over the last few ticks, to be
- * lag tolerant) was far away from it. A vanilla client only sends such a packet for the entity under the crosshair,
- * so this cannot happen without a cheat that picks targets by itself (killaura, multi-aura, packet aura).
- *
- * Limits (frankly): it does NOT catch aim assist that only nudges the camera towards the real target, and cheats that
- * ignore entities missing from the tab list will not target the bots. Needs a 1.20.2+ server.
+ * Flag: an attack / interact packet targeting a bot while the look direction (over the last 5 ticks, lag tolerant)
+ * was far away from it. A vanilla client only attacks what is under the crosshair.
  */
 @CheckData(name = "Honeypot", stableKey = "cflare.combat.honeypot",
-        description = "Attacked a hidden bot that no normal client can aim at")
+        description = "Attacked an invisible hidden bot that no normal client can see or aim at")
 public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     private static final int HIST = 8;
     private static final int WARMUP_TICKS = 20;
@@ -53,12 +44,14 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     private static final double[] DIST_FACTOR = {1.0, 0.85, 1.25};
     private static final double[] SWAY_PHASE = {0.0, 2.1, 4.2};
 
-    // config
-    private boolean enabled = true;
-    private double distance = 3.2;
-    private long combatMs = 6000L;
-    private double minAngle = 50.0;
-    private int botTotal = MAX_BOTS;
+    // No initialisers on config-loaded fields: onReload runs inside Check.<init> before subclass initialisers.
+    private boolean configLoaded;
+    private boolean honeypotEnabled;
+    private boolean invisible;
+    private double distance;
+    private long combatMs;
+    private double minAngle;
+    private int botTotal;
 
     // state
     private final double[][] eyeHist = new double[HIST][3];
@@ -86,11 +79,13 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     @Override
     public void onReload(@NotNull ConfigManager config) {
         super.onReload(config);
-        enabled = config.getBooleanElse("honeypot.enabled", true);
+        honeypotEnabled = config.getBooleanElse("honeypot.enabled", true);
+        invisible = config.getBooleanElse("honeypot.invisible", true);
         distance = clamp(config.getDoubleElse("honeypot.distance", 3.2), 2.5, 4.5);
         combatMs = Math.max(2000L, (long) (config.getDoubleElse("honeypot.combat-seconds", 6.0) * 1000.0));
         minAngle = clamp(config.getDoubleElse("honeypot.min-angle", 50.0), 35.0, 120.0);
         botTotal = (int) clamp(config.getDoubleElse("honeypot.bots", 3.0), 1.0, MAX_BOTS);
+        configLoaded = true;
     }
 
     @Override
@@ -162,15 +157,22 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     }
 
     private boolean wantsBot() {
-        if (!enabled || !isEnabled() || ticks < WARMUP_TICKS) return false;
+        boolean active = configLoaded ? honeypotEnabled : true;
+        long activeCombatMs = combatMs > 0L ? combatMs : 6000L;
+        if (!active || !isEnabled() || ticks < WARMUP_TICKS) return false;
         if (player.disableGrim || player.inVehicle() || player.isFlying || player.isGliding) return false;
         if (player.gamemode == GameMode.SPECTATOR) return false;
         if (player.getSetbackTeleportUtil().shouldBlockMovement()) return false;
-        return System.currentTimeMillis() - lastPlayerHit <= combatMs;
+        return System.currentTimeMillis() - lastPlayerHit <= activeCombatMs;
+    }
+
+    private int activeBotCount() {
+        return botTotal > 0 ? botTotal : MAX_BOTS;
     }
 
     private int botIndexOf(int entityId) {
-        for (int i = 0; i < botTotal; i++) {
+        int count = activeBotCount();
+        for (int i = 0; i < count; i++) {
             if (botId[i] == entityId) return i;
         }
         return -1;
@@ -185,9 +187,11 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     }
 
     private void spawnBots() {
+        int count = activeBotCount();
+        boolean hide = configLoaded ? invisible : true;
         int spawned = 0;
         try {
-            for (int i = 0; i < botTotal; i++) {
+            for (int i = 0; i < count; i++) {
                 int id;
                 do {
                     id = 1_900_000_000 + ThreadLocalRandom.current().nextInt(100_000_000);
@@ -196,14 +200,15 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
                 botUuid[i] = UUID.randomUUID();
                 botHistCount[i] = 0;
                 double[] pos = botPosition(i);
-                HoneypotPackets.spawn(player, botId[i], botUuid[i], randomName(), pos[0], pos[1], pos[2], botYaw());
+                HoneypotPackets.spawn(player, botId[i], botUuid[i], randomName(), pos[0], pos[1], pos[2], botYaw(), hide);
                 spawned++;
                 pushBot(i, pos);
             }
             botActive = true;
         } catch (Throwable t) {
-            // a PacketEvents mismatch must never break the player's connection: switch the bots off for good
-            enabled = false;
+            // a PacketEvents mismatch must never break the player's connection: switch the bots off for this session
+            honeypotEnabled = false;
+            configLoaded = true;
             botActive = false;
             for (int i = 0; i < spawned; i++) {
                 try {
@@ -216,23 +221,28 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     }
 
     private void moveBots() {
+        int count = activeBotCount();
         try {
-            for (int i = 0; i < botTotal; i++) {
+            for (int i = 0; i < count; i++) {
                 double[] pos = botPosition(i);
                 HoneypotPackets.move(player, botId[i], pos[0], pos[1], pos[2], botYaw());
                 pushBot(i, pos);
             }
         } catch (Throwable t) {
-            enabled = false;
+            honeypotEnabled = false;
+            configLoaded = true;
             removeBots();
         }
     }
 
     private void removeBots() {
+        int count = activeBotCount();
         botActive = false;
-        for (int i = 0; i < botTotal; i++) {
+        for (int i = 0; i < count; i++) {
             try {
-                HoneypotPackets.remove(player, botId[i], botUuid[i]);
+                if (botId[i] != 0 && botUuid[i] != null) {
+                    HoneypotPackets.remove(player, botId[i], botUuid[i]);
+                }
             } catch (Throwable ignored) {
                 // connection already closing
             }
@@ -242,9 +252,10 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
 
     /** Behind the view direction (see YAW_OFFSET), with a slow sway so it does not look like a fixed point. */
     private double[] botPosition(int index) {
+        double baseDist = distance > 0.0 ? distance : 3.2;
         float sway = (float) (20.0 * Math.sin(ticks * 0.15 + SWAY_PHASE[index]));
         float yaw = clientYaw + YAW_OFFSET[index] + sway;
-        double dist = distance * DIST_FACTOR[index];
+        double dist = baseDist * DIST_FACTOR[index];
         return new double[]{
                 clientX + HoneypotMath.forwardX(yaw) * dist,
                 clientY + 0.5,
@@ -253,7 +264,7 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     }
 
     private float botYaw() {
-        return clientYaw; // looks the same way as the player: it faces away, like a bystander
+        return clientYaw;
     }
 
     // ---------------------------------------------------------------- flagging
@@ -276,14 +287,18 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
             bots[age] = botHist[index][indexOf(botCount, age)];
         }
 
+        double baseDist = distance > 0.0 ? distance : 3.2;
+        double angleLimit = minAngle > 0.0 ? minAngle : 50.0;
         double angle = HoneypotMath.minAngle(eyes, rots, bots);
-        if (angle >= minAngle) {
+        if (angle >= angleLimit) {
             long now = System.currentTimeMillis();
             boolean multi = lastTouchedBot >= 0 && lastTouchedBot != index && now - lastTouchedMs <= MULTI_WINDOW_MS;
             lastTouchedBot = index;
             lastTouchedMs = now;
             flag("angle=" + Math.round(angle) + "deg, bot#" + index + "="
-                    + Math.round(distance * DIST_FACTOR[index] * 10.0) / 10.0 + "b" + (multi ? ", multi-bot" : ""));
+                    + Math.round(baseDist * DIST_FACTOR[index] * 10.0) / 10.0 + "b"
+                    + (invisible || !configLoaded ? ", invis" : "")
+                    + (multi ? ", multi-bot" : ""));
         }
     }
 

@@ -20,14 +20,16 @@ import java.util.ArrayDeque;
 /**
  * Active Automated Mace combo blocker (targets HitsOnly / AutoMace mods):
  * Detects AND cancels airborne/gliding "swap to MACE -> attack within 0-1 tick -> swap back within 2 ticks" hits.
+ * Includes inter-combo timing variance (std / auto-rhythm) & ping diagnostic in flag output.
  */
 @CheckData(name = "MaceD", stableKey = "cflare.mace.auto_combo",
         description = "Repeated automated airborne mace swap-hit-return combo", decay = 0.0)
 public class MaceD extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 90_000L;
-    private int combosToFlag = 3;
-    private int cancelAfter = 3;
-    private final ExemptList exempt = new ExemptList();
+    private static final double AUTO_RHYTHM_STD_MS = 180.0;
+    // No initialisers on purpose: onReload runs inside the Check constructor and an initialiser would overwrite its values.
+    private int combosToFlag;
+    private int cancelAfter;
     private final ArrayDeque<Long> zeroTickHits = new ArrayDeque<>();
 
     private long tick = 0L;
@@ -45,12 +47,12 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
         super.onReload(config);
         combosToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("mace.auto-combos", 3.0)));
         cancelAfter = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("mace.cancel-after", 3.0)));
-        exempt.reload(config);
+        ExemptList.reload(config);
     }
 
     @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
-        if (player.disableGrim || exempt.contains(player)) return;
+        if (player.disableGrim || ExemptList.contains(player)) return;
         PacketTypeCommon type = event.getPacketType();
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
@@ -87,7 +89,7 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
                     long now = System.currentTimeMillis();
                     zeroTickHits.addLast(now);
                     while (!zeroTickHits.isEmpty() && now - zeroTickHits.peekFirst() > WINDOW_MS) zeroTickHits.pollFirst();
-                    if (zeroTickHits.size() >= cancelAfter && shouldModifyPackets()) {
+                    if (zeroTickHits.size() >= (cancelAfter > 0 ? cancelAfter : 3) && shouldModifyPackets()) {
                         event.setCancelled(true);
                         player.onPacketCancel();
                     }
@@ -100,9 +102,38 @@ public class MaceD extends Check implements PreViaPacketReceiveListener {
         long now = System.currentTimeMillis();
         combos.addLast(now);
         while (!combos.isEmpty() && now - combos.peekFirst() > WINDOW_MS) combos.pollFirst();
-        if (combos.size() >= combosToFlag) {
-            flag("auto-mace x" + combos.size() + " " + detail);
+        if (combos.size() >= (combosToFlag > 0 ? combosToFlag : 3)) {
+            double std = intervalStdDev(combos);
+            String rhythm = (combos.size() >= 3 && std >= 0.0 && std < AUTO_RHYTHM_STD_MS) ? " auto-rhythm" : "";
+            String stdText = std >= 0.0 ? (" std=" + Math.round(std) + "ms") : "";
+            flag("auto-mace x" + combos.size() + " " + detail + stdText + rhythm + " ping=" + safePing() + "ms");
             combos.clear();
+        }
+    }
+
+    private static double intervalStdDev(ArrayDeque<Long> timestamps) {
+        int n = timestamps.size();
+        if (n < 3) return -1.0;
+        long[] arr = new long[n];
+        int i = 0;
+        for (long t : timestamps) arr[i++] = t;
+        int m = n - 1;
+        double sum = 0.0;
+        for (int j = 0; j < m; j++) sum += (arr[j + 1] - arr[j]);
+        double mean = sum / m;
+        double sq = 0.0;
+        for (int j = 0; j < m; j++) {
+            double d = (arr[j + 1] - arr[j]) - mean;
+            sq += d * d;
+        }
+        return Math.sqrt(sq / m);
+    }
+
+    private int safePing() {
+        try {
+            return Math.max(0, player.getTransactionPing());
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 }

@@ -8,37 +8,70 @@ Made in IRAQ - CloudFlareiq
 3. GitHub Actions `apply-update-and-build` unpacks the zip and builds the jar.
 4. A false flag on a legit player is a bug. Fix thresholds first, ban ladders second.
 5. Say plainly what was NOT tested.
+6. `Check.onReload` runs INSIDE the Check constructor (before the subclass fields are initialised). Never use an instance field object (null there) or an initialiser on a config-loaded field (it overwrites the value) in onReload. Use static holders or no initialiser.
 
-## PROGRESS (update 15)
+## PROGRESS (update 17 — Full Pro Edition)
 - [x] Build fix: AimInvalid no longer uses `RotationUpdate#getTo()` (does not exist in this Grim version)
 - [x] 15 packet guards in `checks/impl/cflare` (flood / burst / invalid packets)
-- [x] ThreatShield v7: hard-evidence weight, BUILD + PACKET families, x1.25 for 3+ families
-- [x] CombatMute: attack packets dropped for a few seconds after a combat-cheat flag
-- [x] Honeypot v2: up to 3 hidden bots behind the player, multi-bot flag
-- [x] AimSnappyPitch, AimJitter
-- [x] MaceB / MaceD / SilentSwap: thresholds in config, hits cancelled only after repeats, player exempt list
-- [ ] NOT tested: full Gradle build, a live server, real cheat clients (only compiled against stubs of the API)
+- [x] Includes update 16 fix (`ExemptList` static) so this single zip applies cleanly directly on top of update 15
+- [x] Fixed `onReload` field-initialiser overwrite bug in `ThreatShield` and `HoneypotBot` (`shield.threshold: 80` and `honeypot.*` were previously overwritten back to hardcoded defaults inside the constructor!)
+- [x] Honeypot v3: **completely invisible** (`EntityData` index 0 = `0x20` Invisible, index 4 = Silent, index 5 = NoGravity, `listed = false`, `onGround = false`, realistic random ping `25..115 ms`)
+- [x] **NEW — Polar / Karhu / Intave inspired checks (zero name collisions with built-in Grim checks):**
+  - `AttackTiming`: inter-attack variance / coefficient-of-variation check (catches cooldown-locked 1.21.x KillAura, TriggerBot & smart AutoClickers that stay under CPS limits; skips ping `> 180 ms`)
+  - `AimConsistency`: yaw-vs-pitch decoupling check (catches smooth AimAssist / KillAura that locks yaw onto moving targets with zero vertical drift during combat; skips mobile/touch launchers)
+  - `ScaffoldRhythm`: inter-block-place variance check (catches automated Scaffold / AutoBridge with robotic placement timing; skips ping `> 180 ms`)
+- [x] `MaceB` / `MaceD` timing variance: calculates inter-repeat interval standard deviation (`std=...ms`) and tags robotic spacing as `auto-rhythm` to separate AutoMace from human touch-launcher shortcut taps
+- [x] `SilentSwap`: ping-aware 1-tick tolerance (`+2` repeats when ping `> 250 ms`) and ping diagnostics
+- [x] `ThreatShield v8`: hard-evidence separation (`Honeypot`, `AimInvalid`, `InvalidPosition`, `SlotInvalid`), ping dampening on heuristic checks, dedicated `SPAM` family (chat/UI floods never ban), safer `CombatMute`, touch/launcher brand dampening, weights/families for `AttackTiming`, `AimConsistency`, `ScaffoldRhythm`
+- [x] Punishments v17: `Honeypot` 2 VL -> 7d ban, `PacketGuard` floods kick instead of 1d ban, `InvalidSlot` hard-exploit group (`2:0` 3d ban), new `TimingGuard` group (`4:0` 1d ban), safer thresholds on `Mace`, `SilentSwap`, `BurstGuard`, `DoomsDayExtra`
+- [ ] NOT tested: full Gradle build, Java compilation in sandbox (only JRE 17 available, no `javac`), a live server, real cheat clients, touch launcher clients
 
-## KNOWN ISSUE (found in update 14, fixed in 15)
-Touch launchers can have shortcut buttons that do "select slot + attack (+ select back)" in one press.
-The server sees the packets inside ONE client tick, exactly like an AutoMace module, so MaceB flagged
-`swap-hit x2 in 90s` on a legit player (video, 2026-12-19). The server cannot tell the two apart.
-Fixes, strongest first:
-1. In the launcher macro, wait at least 2 ticks (100 ms) between the slot switch and the attack. Then the packets are never in the same tick and no check fires.
-2. Keep the defaults of update 15 (5 swap-hits, 3 swap-hit-swaps, cancel from the 3rd repeat) so a few macro hits do not flag or get dropped.
-3. Put trusted players (UUID preferred) in `cflare-exempt.players`.
+## BUGS found & fixed
+### update 16 / 17 (latest.log 20:35, 2026-12-19)
+`NullPointerException: Cannot invoke ExemptList.reload(...) because "this.exempt" is null` in `SilentSwap.onReload`
+-> thrown from `Check.<init>` -> `CheckManager.<init>` -> `PlayerDataManager.addUser`.
+Effect: the player's whole CheckManager failed to build, so every player joined with NO checks at all (commands still worked).
+Fix: `ExemptList` is now static (included in update 17 zip too, since `C-Flare-full.zip` was still at update 15).
+
+### update 17 (found by auditing all `onReload` overrides)
+1. `ThreatShield` and `HoneypotBot` had field initialisers (`private double threshold = 25.0;`, `private boolean enabled = true;`, etc.) on config-loaded fields. Because `onReload` runs inside `super(player)`, those initialisers silently **overwrote** `config.yml` values back to defaults on every join (e.g., `shield.threshold: 80` was ignored!). Fixed by removing initialisers and guarding defaults.
+2. `HoneypotPackets` never sent `WrapperPlayServerEntityMetadata` with the `0x20` invisible flag, so the bots spawned as **visible** player models behind the player. Fixed in v3.
+3. `CombatMute` muted attacks on the very first `MaceB`/`SilentSwap` flag (`weight >= 6.0`), hurting legit touch-launcher players. Now only mutes on hard/confirmed combat cheats or repeated high-weight flags.
+4. `punishments/en.yml` tempbanned for 1 day on `PacketGuard` floods (chat/close/hotbar spam) and on 1 single `Honeypot` hit. Rebalanced so floods kick, hard exploits ban fast, and heuristic checks require repeated evidence.
+
+## KNOWN ISSUE (touch launchers & shortcut macros)
+Touch launchers (Pojav / Zalith / FoldCraft / Amethyst / FCL / etc.) can have shortcut buttons that bundle "select slot + attack (+ select back)" in one press.
+Fixes built into update 17:
+1. Default `mace.swap-hits: 5`, `mace.swap-hit-swaps: 3`, `mace.auto-combos: 3`, `mace.cancel-after: 3`, `silentswap.zero-tick: 2`, `silentswap.one-tick: 3`.
+2. `ThreatShield` dampens `Mace`/`SilentSwap`/`HotbarSpam` heuristic weight by `shield.launcher-shortcut-scale` (`0.75` default) for known mobile/launcher brands and by ping when `> 180 ms` / `> 300 ms`.
+3. `AimConsistency` skips mobile/touch launcher brands (horizontal-only thumb drags are normal).
+4. `AttackTiming` and `ScaffoldRhythm` skip high-ping players (`> 180 ms`).
+5. `MaceB` / `MaceD` print `std=...ms` and `auto-rhythm` so staff can immediately distinguish robotic AutoMace from human shortcut taps.
+6. `CombatMute` does not silence a player on a single borderline swap flag.
+7. `PacketGuard` kicks instead of tempbanning 1d for hotbar/close/message floods.
+8. Put trusted players (UUID preferred) in `cflare-exempt.players`.
 
 ## CONFIG (all optional, defaults shown)
 ```yaml
 honeypot:
   enabled: true
+  invisible: true    # sends EntityData 0x20 (Invisible) + Silent + NoGravity
   bots: 3            # 1..3
   distance: 3.2
   min-angle: 50
   combat-seconds: 6
 shield:
   enabled: true
-  combat-mute: true  # drop attacks for weight*0.3 s (max 10 s) after a combat flag
+  combat-mute: true  # only mutes on hard/confirmed combat cheats or repeats
+  threshold: 45
+  window-seconds: 300
+  single-check-cap: 0.6
+  min-families-for-ban: 2
+  launcher-shortcut-scale: 0.75
+  ladder:
+    - "tempban 1d"
+    - "tempban 7d"
+    - "ban"
 mace:
   swap-hits: 5
   swap-hit-swaps: 3
@@ -52,17 +85,26 @@ cflare-exempt:
 ```
 
 ## FUTURE IDEAS
-- Detect touch/mobile clients (client brand / input pattern) and loosen the same-tick rules only for them
 - Per-check tuning command in game (`/cflare tune <check> <value>`) so thresholds change without a rebuild
 - Evidence log: last 5 s of packets written to a file when a ban fires, for appeals
 - Discord webhook message with the check, VL and the Shield score breakdown
-- Movement / reach prediction checks (needs the full Grim source, not only the update zip)
-- Unit tests for the statistics (AimJitter, AimSnappyPitch, flood windows) with recorded rotation data
-- Honeypot: random bot skins and names taken from the real tab list
+- Automated Gradle/CI compile + unit tests for `AimJitter`, `AimSnappyPitch`, `HoneypotMath`, `AttackTiming`, and `ThreatShield` scoring rules
+- Honeypot: optional random real player names from the online tab list to fool advanced AntiBot filters
+- Entropy / kurtosis check on combat rotation deltas (companion to `AimEntropy`)
 
 ## CHANGELOG
+### update 17
+- FIX: Removed field initialisers on config-loaded fields in `ThreatShield` and `HoneypotBot` so `shield.threshold` and `honeypot.*` config values actually apply on join
+- FIX: Includes update 16 static `ExemptList` fix (safe directly on top of update 15)
+- HONEYPOT v3: Completely invisible bots (`EntityData` 0x20 Invisible, Silent, NoGravity, `listed=false`, `onGround=false`, realistic random ping `25..115 ms`), configurable `honeypot.invisible: true`
+- NEW CHECKS (Polar/Karhu/Intave style): `AttackTiming` (cooldown-locked Aura/TriggerBot timing variance), `AimConsistency` (yaw-vs-pitch decoupling), `ScaffoldRhythm` (automated bridge/scaffold timing variance)
+- MACE/SILENTSWAP: Inter-repeat timing variance (`std=...ms` / `auto-rhythm`) in `MaceB` & `MaceD`; ping-aware 1-tick tolerance in `SilentSwap`
+- SHIELD v8: Higher safer default threshold (`25 -> 45`), hard-evidence separation (`Honeypot`, `AimInvalid`, `InvalidPosition`, `SlotInvalid`), ping dampening on heuristic checks, dedicated `SPAM` family, safer `CombatMute`, touch/launcher brand dampening
+- PUNISHMENTS v17: `Honeypot` 2 VL -> 7d ban, `PacketGuard` floods kick instead of 1d ban, `InvalidSlot` split from `PacketGuard`, `TimingGuard` added, safer thresholds on `Mace`, `SilentSwap`, `BurstGuard`, `DoomsDayExtra`
+### update 16
+- FIX: NullPointerException in update 15 that disabled all checks (ExemptList static, no initialisers on config-loaded fields)
 ### update 15
-- MaceB / MaceD / SilentSwap read thresholds from config; defaults are more tolerant than update 14 (MaceB 2/1 -> 5/3, MaceD 1 -> 3, SilentSwap 1/2 -> 2/3)
+- MaceB / MaceD / SilentSwap read thresholds from config; defaults are more tolerant than update 14
 - Attack cancel in MaceB / MaceD only from the 3rd repeat inside 90 s (`mace.cancel-after`)
 - `cflare-exempt.players` (new `ExemptList` helper), also honoured by ThreatShield
 ### update 14

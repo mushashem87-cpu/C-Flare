@@ -12,6 +12,9 @@ import ac.grim.grimac.checks.impl.aim.AimAssistTracker;
 import ac.grim.grimac.checks.impl.aim.AimInvalid;
 import ac.grim.grimac.checks.impl.aim.AimSnappyPitch;
 import ac.grim.grimac.checks.impl.aim.AimJitter;
+import ac.grim.grimac.checks.impl.aim.AimConsistency;
+import ac.grim.grimac.checks.impl.combat.AttackTiming;
+import ac.grim.grimac.checks.impl.scaffolding.ScaffoldRhythm;
 import ac.grim.grimac.checks.impl.cflare.ActionSpam;
 import ac.grim.grimac.checks.impl.cflare.AttackBurst;
 import ac.grim.grimac.checks.impl.cflare.BlockBurst;
@@ -265,6 +268,9 @@ public class CheckManager implements BasicReloadable {
                 .put(AimSnappy.class, new AimSnappy(player))
                 .put(AimSnappyPitch.class, new AimSnappyPitch(player))
                 .put(AimJitter.class, new AimJitter(player))
+                .put(AimConsistency.class, new AimConsistency(player))
+                .put(AttackTiming.class, new AttackTiming(player))
+                .put(ScaffoldRhythm.class, new ScaffoldRhythm(player))
                 .put(InventoryMoveA.class, new InventoryMoveA(player))
                 .put(InventoryMoveB.class, new InventoryMoveB(player))
                 .put(SilentSwap.class, new SilentSwap(player))

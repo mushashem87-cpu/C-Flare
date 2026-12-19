@@ -19,16 +19,16 @@ import java.util.ArrayDeque;
  * Active Silent Swap & SlotSync blocker (auto totem, auto mace, auto wind charge, auto pearl, SlotSync mods):
  * Detects AND cancels offending action packets on:
  * 1) 0-tick swap-act-swap (A -> B -> act -> A inside one client tick)
- * 2) 1-tick delayed swap-act-swap
+ * 2) 1-tick delayed swap-act-swap (ping-tolerant: +2 repeats when ping > 250 ms)
  * 3) SlotSync spam / duplicate slot packets
  */
 @CheckData(name = "SilentSwap", stableKey = "cflare.inventory.silent_swap",
         description = "Instant or automated hotbar swap-act-return / SlotSync sequence", decay = 0.0)
 public class SilentSwap extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 60_000L;
-    private int zeroTickToFlag = 2;
-    private int oneTickToFlag = 3;
-    private final ExemptList exempt = new ExemptList();
+    // No initialisers on purpose: onReload runs inside the Check constructor and an initialiser would overwrite its values.
+    private int zeroTickToFlag;
+    private int oneTickToFlag;
     private static final int SAME_TICK_SWAPS_TO_FLAG = 3;
 
     private long tick = 0L;
@@ -53,12 +53,12 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
         super.onReload(config);
         zeroTickToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("silentswap.zero-tick", 2.0)));
         oneTickToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("silentswap.one-tick", 3.0)));
-        exempt.reload(config);
+        ExemptList.reload(config);
     }
 
     @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
-        if (player.disableGrim || exempt.contains(player)) return;
+        if (player.disableGrim || ExemptList.contains(player)) return;
         PacketTypeCommon type = event.getPacketType();
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
@@ -96,7 +96,7 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
         if (slot == currentSlot) {
             duplicateSlotStreak++;
             if (duplicateSlotStreak >= 3) {
-                flag("slotsync-dup slot=" + slot + " streak=" + duplicateSlotStreak);
+                flag("slotsync-dup slot=" + slot + " streak=" + duplicateSlotStreak + " ping=" + safePing() + "ms");
                 duplicateSlotStreak = 0;
             }
             return;
@@ -106,12 +106,16 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
 
         if (currentSlot >= 0) {
             long dt = swapTick >= 0 ? (tick - swapTick) : 999L;
+            int ping = safePing();
             if (actionSinceSwap && slot == originSlot && dt == 0L) {
-                record(zeroTickEvents, zeroTickToFlag, zeroTickToFlag,
+                int limit = zeroTickToFlag > 0 ? zeroTickToFlag : 2;
+                record(zeroTickEvents, limit, limit,
                         "0t-swap " + originSlot + "->" + currentSlot + "->" + slot);
                 swapTick = -1L;
             } else if (actionSinceSwap && slot == originSlot && dt == 1L) {
-                record(oneTickEvents, oneTickToFlag, oneTickToFlag,
+                int baseLimit = oneTickToFlag > 0 ? oneTickToFlag : 3;
+                int limit = ping > 250 ? baseLimit + 2 : baseLimit;
+                record(oneTickEvents, limit, limit,
                         "1t-swap " + originSlot + "->" + currentSlot + "->" + slot);
                 swapTick = -1L;
             } else {
@@ -128,8 +132,16 @@ public class SilentSwap extends Check implements PreViaPacketReceiveListener {
         events.addLast(now);
         while (!events.isEmpty() && now - events.peekFirst() > WINDOW_MS) events.pollFirst();
         if (events.size() >= limit) {
-            flag(detail + " x" + events.size());
+            flag(detail + " x" + events.size() + " ping=" + safePing() + "ms");
             if (reportThreshold > 1) events.clear();
+        }
+    }
+
+    private int safePing() {
+        try {
+            return Math.max(0, player.getTransactionPing());
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 }

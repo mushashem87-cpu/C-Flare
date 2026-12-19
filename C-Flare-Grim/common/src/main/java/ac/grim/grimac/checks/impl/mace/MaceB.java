@@ -19,22 +19,22 @@ import java.util.ArrayDeque;
 
 /**
  * Auto switch / "hits only" mace modules: select the mace, hit, and (often) select the old item again, all inside ONE
- * client tick (no movement packet in between). A hand needs well over 50 ms between the key press and the click, so a
- * single occurrence is possible, but repeating it again and again is not.
+ * client tick (no movement packet in between).
  * <p>
  * Flags after 5 "switch to mace + hit in the same tick" or 3 "switch to mace + hit + switch away in the same tick"
  * inside 90 seconds (config: mace.swap-hits / mace.swap-hit-swaps). The hit itself is only dropped from the
  * mace.cancel-after-th repeat on, so touch launchers whose shortcut buttons bundle swap + hit do not lose every hit.
- * Players in cflare-exempt.players are skipped.
+ * Players in cflare-exempt.players are skipped. Includes inter-repeat timing variance (std / auto-rhythm) & ping diagnostics.
  */
 @CheckData(name = "MaceB", stableKey = "cflare.mace.instant_swap",
         description = "Switched to a mace and hit in the same tick, again and again", decay = 0.0)
 public class MaceB extends Check implements PreViaPacketReceiveListener {
     private static final long WINDOW_MS = 90_000L;
-    private int swapHitsToFlag = 5;
-    private int swapHitSwapsToFlag = 3;
-    private int cancelAfter = 3;
-    private final ExemptList exempt = new ExemptList();
+    private static final double AUTO_RHYTHM_STD_MS = 180.0;
+    // No initialisers on purpose: onReload runs inside the Check constructor and an initialiser would overwrite its values.
+    private int swapHitsToFlag;
+    private int swapHitSwapsToFlag;
+    private int cancelAfter;
 
     private long tick = 0L;
     private long swapToMaceTick = -1L;
@@ -52,12 +52,12 @@ public class MaceB extends Check implements PreViaPacketReceiveListener {
         swapHitsToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("mace.swap-hits", 5.0)));
         swapHitSwapsToFlag = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("mace.swap-hit-swaps", 3.0)));
         cancelAfter = (int) Math.max(1.0, Math.min(50.0, config.getDoubleElse("mace.cancel-after", 3.0)));
-        exempt.reload(config);
+        ExemptList.reload(config);
     }
 
     @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
-        if (player.disableGrim || exempt.contains(player)) return;
+        if (player.disableGrim || ExemptList.contains(player)) return;
         PacketTypeCommon type = event.getPacketType();
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
@@ -83,7 +83,7 @@ public class MaceB extends Check implements PreViaPacketReceiveListener {
             hitSinceSwap = false;
         } else if (hitSinceSwap && swapToMaceTick == tick) {
             // mace -> hit -> something else, all in this tick
-            record(swapHitSwaps, now, swapHitSwapsToFlag, "swap-hit-swap");
+            record(swapHitSwaps, now, swapHitSwapsToFlag > 0 ? swapHitSwapsToFlag : 3, "swap-hit-swap");
             hitSinceSwap = false;
             swapToMaceTick = -1L;
         }
@@ -92,8 +92,10 @@ public class MaceB extends Check implements PreViaPacketReceiveListener {
     private boolean onAttack() {
         if (swapToMaceTick == tick && !hitSinceSwap) {
             hitSinceSwap = true;
-            int repeats = record(swapHits, System.currentTimeMillis(), swapHitsToFlag, "swap-hit");
-            return repeats >= Math.min(cancelAfter, swapHitsToFlag);
+            int limit = swapHitsToFlag > 0 ? swapHitsToFlag : 5;
+            int cancel = cancelAfter > 0 ? cancelAfter : 3;
+            int repeats = record(swapHits, System.currentTimeMillis(), limit, "swap-hit");
+            return repeats >= Math.min(cancel, limit);
         }
         return false;
     }
@@ -104,9 +106,38 @@ public class MaceB extends Check implements PreViaPacketReceiveListener {
         while (!events.isEmpty() && now - events.peekFirst() > WINDOW_MS) events.pollFirst();
         int size = events.size();
         if (size >= limit) {
-            flag(what + " x" + size + " in " + (WINDOW_MS / 1000) + "s");
+            double std = intervalStdDev(events);
+            String rhythm = (size >= 3 && std >= 0.0 && std < AUTO_RHYTHM_STD_MS) ? " auto-rhythm" : "";
+            String stdText = std >= 0.0 ? (" std=" + Math.round(std) + "ms") : "";
+            flag(what + " x" + size + " in " + (WINDOW_MS / 1000) + "s" + stdText + rhythm + " ping=" + safePing() + "ms");
             events.clear();
         }
         return size;
+    }
+
+    private static double intervalStdDev(ArrayDeque<Long> timestamps) {
+        int n = timestamps.size();
+        if (n < 3) return -1.0;
+        long[] arr = new long[n];
+        int i = 0;
+        for (long t : timestamps) arr[i++] = t;
+        int m = n - 1;
+        double sum = 0.0;
+        for (int j = 0; j < m; j++) sum += (arr[j + 1] - arr[j]);
+        double mean = sum / m;
+        double sq = 0.0;
+        for (int j = 0; j < m; j++) {
+            double d = (arr[j + 1] - arr[j]) - mean;
+            sq += d * d;
+        }
+        return Math.sqrt(sq / m);
+    }
+
+    private int safePing() {
+        try {
+            return Math.max(0, player.getTransactionPing());
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 }
