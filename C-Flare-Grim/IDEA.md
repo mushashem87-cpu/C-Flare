@@ -20,6 +20,11 @@ Made in IRAQ - CloudFlareiq
   - `AttackTiming`: inter-attack variance / coefficient-of-variation check (catches cooldown-locked 1.21.x KillAura, TriggerBot & smart AutoClickers that stay under CPS limits; skips ping `> 180 ms`)
   - `AimConsistency`: yaw-vs-pitch decoupling check (catches smooth AimAssist / KillAura that locks yaw onto moving targets with zero vertical drift during combat; skips mobile/touch launchers)
   - `ScaffoldRhythm`: inter-block-place variance check (catches automated Scaffold / AutoBridge with robotic placement timing; skips ping `> 180 ms`)
+  - `ClickEntropy`: statistical kurtosis + duplicate-delay autoclicker check on `ARM_ANIMATION` (catches flat-randomized & equal-delay humanized autoclickers; skips ping `> 180 ms`)
+  - `SwingOrder`: per-tick attack-to-swing pairing check (catches silent/delayed-swing KillAura variants; buffer `>= 4.0`)
+  - `ScaffoldSnap`: sharp snap-and-return rotation check on block placement (catches silent scaffold modules; skips mobile/launcher brands & ping `> 200 ms`)
+  - `CrystalAura`: End Crystal ID-prediction (`< 25 ms` spawn-to-hit) and fast place-break loop (`<= 95 ms`) check for 1.21.11 Crystal PvP (skips fast-break on ping `> 200 ms`)
+  - `Backtrack`: detects FakeLag / Backtrack suppressing movement packets (`> 450 ms` gap) while attacking (skips ping `> 220 ms` and warmup ticks)
 - [x] `MaceB` / `MaceD` timing variance: calculates inter-repeat interval standard deviation (`std=...ms`) and tags robotic spacing as `auto-rhythm` to separate AutoMace from human touch-launcher shortcut taps
 - [x] `SilentSwap`: ping-aware 1-tick tolerance (`+2` repeats when ping `> 250 ms`) and ping diagnostics
 - [x] `ThreatShield v8`: hard-evidence separation (`Honeypot`, `AimInvalid`, `InvalidPosition`, `SlotInvalid`), ping dampening on heuristic checks, dedicated `SPAM` family (chat/UI floods never ban), safer `CombatMute`, touch/launcher brand dampening, weights/families for `AttackTiming`, `AimConsistency`, `ScaffoldRhythm`

@@ -276,12 +276,33 @@ Punishments:
       - "1:1 [log]"
       - "5:5 [webhook]"
       - "12:0 cflare kick %player% &cToo many packets / spam (C-Flare)"
+  CrystalGuard:
+    remove-violations-after: 300
+    checks:
+      - "CrystalAura"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d AutoCrystal / ID-Predict detected (C-Flare)"
+  BacktrackGuard:
+    remove-violations-after: 300
+    checks:
+      - "Backtrack"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "5:0 cflare tempban %player% 1d Backtrack / FakeLag detected (C-Flare)"
   TimingGuard:
     remove-violations-after: 300
     checks:
       - "AttackTiming"
       - "ScaffoldRhythm"
       - "AimConsistency"
+      - "ClickEntropy"
+      - "SwingOrder"
+      - "ScaffoldSnap"
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"

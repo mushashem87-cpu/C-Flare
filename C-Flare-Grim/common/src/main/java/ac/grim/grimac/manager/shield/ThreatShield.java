@@ -202,7 +202,7 @@ public class ThreatShield extends GrimProcessor {
     private double pingFactor(String name) {
         int ping = safePing();
         if (isShortcutSensitive(name) || name.startsWith("AimJitter") || name.startsWith("AimSnappy")
-                || name.startsWith("FastPlace") || name.startsWith("Blink") || name.startsWith("ScaffoldRhythm") || name.startsWith("AimConsistency")) {
+                || name.startsWith("FastPlace") || name.startsWith("Blink") || name.startsWith("ScaffoldRhythm") || name.startsWith("ScaffoldSnap") || name.startsWith("AimConsistency") || name.startsWith("ClickEntropy")) {
             if (ping >= 300) return 0.45;
             if (ping >= 180) return 0.65;
         }
@@ -246,7 +246,7 @@ public class ThreatShield extends GrimProcessor {
         if (name.startsWith("Mace") || name.startsWith("SilentSwap")) {
             return "AUTO_MACE";
         }
-        if (name.startsWith("BlockBurst") || name.startsWith("DigBurst") || name.startsWith("FastPlace") || name.startsWith("ScaffoldRhythm")) {
+        if (name.startsWith("BlockBurst") || name.startsWith("DigBurst") || name.startsWith("FastPlace") || name.startsWith("ScaffoldRhythm") || name.startsWith("ScaffoldSnap")) {
             return "BUILD";
         }
         if (name.startsWith("MessageFlood") || name.startsWith("CloseFlood")
@@ -260,7 +260,7 @@ public class ThreatShield extends GrimProcessor {
         }
         if (name.startsWith("Hitboxes") || name.startsWith("Reach") || name.startsWith("Aim")
                 || name.startsWith("Honeypot") || name.startsWith("AuraSwitch")
-                || name.startsWith("AttackBurst") || name.startsWith("AttackRate") || name.startsWith("AttackTiming") || name.startsWith("TriggerBot")) {
+                || name.startsWith("AttackBurst") || name.startsWith("AttackRate") || name.startsWith("AttackTiming") || name.startsWith("SwingOrder") || name.startsWith("ClickEntropy") || name.startsWith("CrystalAura") || name.startsWith("Backtrack") || name.startsWith("TriggerBot")) {
             return "COMBAT";
         }
         return null;
@@ -310,7 +310,12 @@ public class ThreatShield extends GrimProcessor {
         else if (name.startsWith("AutoClickerA")) def = 6.0;
         else if (name.startsWith("AimEntropy") || name.startsWith("Aim")) def = 4.0;
         else if (name.startsWith("AutoClickerB") || name.startsWith("MaceC")) def = 3.0;
+        else if (name.startsWith("CrystalAura")) def = 12.0;
+        else if (name.startsWith("Backtrack")) def = 10.0;
         else if (name.startsWith("AttackTiming")) def = 10.0;
+        else if (name.startsWith("ClickEntropy")) def = 9.0;
+        else if (name.startsWith("ScaffoldSnap")) def = 9.0;
+        else if (name.startsWith("SwingOrder")) def = 8.0;
         else if (name.startsWith("ScaffoldRhythm")) def = 9.0;
         else if (name.startsWith("AimConsistency")) def = 7.0;
         else if (name.startsWith("AttackBurst")) def = 9.0;
