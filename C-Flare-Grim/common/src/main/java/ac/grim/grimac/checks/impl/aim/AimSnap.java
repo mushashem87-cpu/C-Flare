@@ -56,8 +56,8 @@ public class AimSnap extends Check implements RotationListener, PacketReceiveLis
             reset();
             return;
         }
-        lastYaw = rotationUpdate.getTo().getYaw();
-        lastPitch = rotationUpdate.getTo().getPitch();
+        lastYaw = rotationUpdate.newYaw();
+        lastPitch = rotationUpdate.newPitch();
         haveRot = true;
 
         float delta = Math.abs(AimCombat.wrapDegrees(rotationUpdate.deltaYaw()));
