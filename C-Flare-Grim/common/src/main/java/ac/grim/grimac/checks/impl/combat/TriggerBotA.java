@@ -2,31 +2,28 @@ package ac.grim.grimac.checks.impl.combat;
 
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
-import ac.grim.grimac.checks.impl.aim.AimPredictMath;
 import ac.grim.grimac.checks.type.PreViaPacketReceiveListener;
 import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.protocol.attribute.Attributes;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * TriggerBot / automated attack timing detector.
- * Measures inter-attack interval consistency during sustained combat; humans show wide reaction jitter,
- * while automated triggerbots produce tightly clustered millisecond intervals.
+ * TriggerBot / weapon-cooldown lock detector (wired with CombatMath.CooldownLock in update 30).
+ * Works strictly in CLIENT TICKS (immune to ping/lag bursts): collects 24 consecutive cooldown-gated
+ * hits with no miss swings in between and flags when >= 92% land on the exact same tick offset.
+ * Alert-only under Combat in punishments/en.yml.
  */
 @CheckData(name = "TriggerBotA", stableKey = "cflare.combat.triggerbot",
-        description = "Attack intervals show inhumanly low timing variance", decay = 0.02)
+        description = "Attack intervals lock to the exact weapon cooldown tick", decay = 0.02)
 public class TriggerBotA extends Check implements PreViaPacketReceiveListener {
-    private static final int SAMPLE_SIZE = 10;
-    private static final long MIN_INTERVAL_MS = 35L;
-    private static final long MAX_INTERVAL_MS = 900L;
-
-    private long lastAttackMs = 0L;
-    private final long[] intervals = new long[SAMPLE_SIZE];
-    private int count = 0;
-    private int cursor = 0;
-    private double buffer = 0.0;
+    private final CombatMath.CooldownLock cooldownLock = new CombatMath.CooldownLock();
+    private int ticksSinceAttack = 1000;
+    private int swingsSinceAttack = 0;
 
     public TriggerBotA(GrimPlayer player) {
         super(player);
@@ -34,34 +31,39 @@ public class TriggerBotA extends Check implements PreViaPacketReceiveListener {
 
     @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
-        boolean attack = event.getPacketType() == PacketType.Play.Client.ATTACK
-                || (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY
-                && new WrapperPlayClientInteractEntity(event).getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK);
-        if (!attack || player.disableGrim) return;
+        if (player.disableGrim) return;
+        PacketTypeCommon type = event.getPacketType();
 
-        long now = System.currentTimeMillis();
-        if (lastAttackMs > 0L) {
-            long dt = now - lastAttackMs;
-            if (dt >= MIN_INTERVAL_MS && dt <= MAX_INTERVAL_MS) {
-                intervals[cursor] = dt;
-                cursor = (cursor + 1) % SAMPLE_SIZE;
-                if (count < SAMPLE_SIZE) count++;
-
-                if (count == SAMPLE_SIZE && cursor % 3 == 0) {
-                    double std = AimPredictMath.intervalStdDev(intervals);
-                    double mean = AimPredictMath.intervalMean(intervals);
-                    if (std <= 14.0 && mean >= 70.0 && mean <= 650.0) {
-                        buffer += 1.0;
-                        if (buffer >= 2.0) {
-                            flag("mean=" + Math.round(mean) + "ms std=" + Math.round(std * 10.0) / 10.0 + "ms");
-                            buffer = 0.75;
-                        }
-                    } else {
-                        buffer = Math.max(0.0, buffer - 0.3);
-                    }
-                }
-            }
+        if (WrapperPlayClientPlayerFlying.isFlying(type)) {
+            if (ticksSinceAttack < 1000) ticksSinceAttack++;
+            return;
         }
-        lastAttackMs = now;
+
+        if (type == PacketType.Play.Client.ANIMATION) {
+            swingsSinceAttack++;
+            return;
+        }
+
+        boolean attack = type == PacketType.Play.Client.ATTACK
+                || (type == PacketType.Play.Client.INTERACT_ENTITY
+                && new WrapperPlayClientInteractEntity(event).getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK);
+        if (!attack) return;
+
+        int fullTicks = CombatMath.fullStrengthTicks(safeAttackSpeed());
+        int missSwings = Math.max(0, swingsSinceAttack - 1);
+        if (ticksSinceAttack < 1000 && cooldownLock.addHit(ticksSinceAttack, fullTicks, missSwings)) {
+            long sharePct = Math.round(cooldownLock.lastShare() * 100.0);
+            flag("mode=" + cooldownLock.lastMode() + "t share=" + sharePct + "% n=" + CombatMath.CooldownLock.WINDOW + " full=" + fullTicks + "t");
+        }
+        ticksSinceAttack = 0;
+        swingsSinceAttack = 0;
+    }
+
+    private double safeAttackSpeed() {
+        try {
+            return player.compensatedEntities.self.getAttributeValue(Attributes.ATTACK_SPEED);
+        } catch (Throwable ignored) {
+            return 4.0;
+        }
     }
 }

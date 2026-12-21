@@ -54,11 +54,16 @@ public final class BanManager {
 
     // ---------------------------------------------------------------- API
 
-    /** Creates (or replaces) the ban of this player and returns it. */
+    /** Creates (or replaces) the ban of this player and returns it. Uses StrikeLedger to avoid downgrading or duplicating recent bans. */
     public Entry ban(UUID uuid, String name, long durationMillis, String reason, String issuer) {
         ensureLoaded();
         long now = System.currentTimeMillis();
         long expires = durationMillis == PERMANENT ? PERMANENT : now + durationMillis;
+        Entry existing = bans.get(uuid);
+        if (existing != null && !existing.isExpired()
+                && !StrikeLedger.replaces(existing.expiresAt(), existing.createdAt(), expires, now, StrikeLedger.DEFAULT_DEDUPE_MS)) {
+            return existing;
+        }
         Entry entry = new Entry(newId(), uuid, clean(name), expires, clean(reason), clean(issuer), now);
         bans.put(uuid, entry);
         save();
@@ -70,6 +75,12 @@ public final class BanManager {
             LogUtil.warn("C-Flare Replay: hook skipped for #" + entry.id() + ": " + t.getMessage());
         }
         return entry;
+    }
+
+    /** @return true if this player was already banned within the StrikeLedger dedupe window. */
+    public boolean hasRecentBan(UUID uuid) {
+        Entry entry = getActive(uuid);
+        return entry != null && StrikeLedger.isRecent(entry.createdAt(), System.currentTimeMillis(), StrikeLedger.DEFAULT_DEDUPE_MS);
     }
 
     /** @return true if the player was banned and is now unbanned. */
@@ -129,12 +140,19 @@ public final class BanManager {
     // ------------------------------------------------------------ strikes (escalation ladder)
 
     private final Map<UUID, Integer> strikes = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> strikeLastMs = new ConcurrentHashMap<>();
     private volatile boolean strikesLoaded = false;
 
-    /** Adds one strike to this player (used by the threat shield) and returns the new total. */
+    /** Adds one strike to this player (decaying old strikes via StrikeLedger) and returns the new total. */
     public synchronized int addStrike(UUID uuid) {
         loadStrikes();
-        int total = strikes.merge(uuid, 1, Integer::sum);
+        long now = System.currentTimeMillis();
+        int prev = strikes.getOrDefault(uuid, 0);
+        long last = strikeLastMs.getOrDefault(uuid, now);
+        int effective = StrikeLedger.effective(prev, last, now, StrikeLedger.DEFAULT_DECAY_MS);
+        int total = effective + 1;
+        strikes.put(uuid, total);
+        strikeLastMs.put(uuid, now);
         saveStrikes();
         return total;
     }
@@ -142,6 +160,7 @@ public final class BanManager {
     private synchronized void loadStrikes() {
         if (strikesLoaded) return;
         strikesLoaded = true;
+        long now = System.currentTimeMillis();
         try {
             Path path = file().resolveSibling("strikes.tsv");
             if (!Files.exists(path)) return;
@@ -149,7 +168,10 @@ public final class BanManager {
                 String[] parts = line.split("\t");
                 if (parts.length < 2 || line.startsWith("#")) continue;
                 try {
-                    strikes.put(UUID.fromString(parts[0]), Integer.parseInt(parts[1].trim()));
+                    UUID uuid = UUID.fromString(parts[0]);
+                    strikes.put(uuid, Integer.parseInt(parts[1].trim()));
+                    long ts = parts.length >= 3 ? Long.parseLong(parts[2].trim()) : now;
+                    strikeLastMs.put(uuid, ts);
                 } catch (IllegalArgumentException ignored) {
                     // skip malformed line
                 }
@@ -164,8 +186,11 @@ public final class BanManager {
             Path path = file().resolveSibling("strikes.tsv");
             Files.createDirectories(path.getParent());
             List<String> lines = new ArrayList<>();
-            lines.add("# uuid\tstrikes");
-            for (Map.Entry<UUID, Integer> e : strikes.entrySet()) lines.add(e.getKey() + "\t" + e.getValue());
+            lines.add("# uuid\tstrikes\tlastStrikeMs");
+            for (Map.Entry<UUID, Integer> e : strikes.entrySet()) {
+                long ts = strikeLastMs.getOrDefault(e.getKey(), System.currentTimeMillis());
+                lines.add(e.getKey() + "\t" + e.getValue() + "\t" + ts);
+            }
             Files.write(path, lines, StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException e) {
             LogUtil.error("C-Flare shield: failed to save strikes.tsv: " + e.getMessage());

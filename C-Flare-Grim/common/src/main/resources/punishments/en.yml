@@ -121,12 +121,8 @@ Punishments:
       - "!AimSilent"
       - "!AimUseItem"
       - "!AimInvalid"
-      - "!AimAssistTracker"
       - "!AimAssistLock"
       - "!AimConsistency"
-      - "!AimSnap"
-      - "!AimSnappy"
-      - "!AimSnappyPitch"
       - "FastStab"
     commands:
       - "1:1 [alert]"
@@ -136,16 +132,13 @@ Punishments:
     remove-violations-after: 300
     checks:
       - "AimAssistLock"
-      - "AimAssistTracker"
-      - "AimSnap"
-      - "AimSnappy"
-      - "AimSnappyPitch"
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
       - "3:3 [proxy]"
-      - "6:0 cflare tempban %player% 1d AimAssist detected (C-Flare)"
+      # SHADOW MODE: tempban OFF for testing. To enforce, uncomment the next line.
+      # - "6:0 cflare tempban %player% 1d AimAssist detected (C-Flare)"
   SilentRotation:
     remove-violations-after: 600
     checks:
@@ -217,15 +210,6 @@ Punishments:
       - "2:2 [webhook]"
       - "2:2 [proxy]"
       - "5:0 cflare tempban %player% 1d AutoMace detected (C-Flare)"
-  TriggerBot:
-    remove-violations-after: 300
-    checks:
-      - "TriggerBot"
-    commands:
-      - "1:1 [alert]"
-      - "1:1 [log]"
-      - "2:2 [webhook]"
-      - "4:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"
   VelocityCheck:
     remove-violations-after: 300
     checks:
@@ -412,10 +396,12 @@ Punishments:
   TriggerBotGuard:
     remove-violations-after: 300
     checks:
+      # Also matches TriggerBotA. Keep this the only TriggerBot group (no double ban).
       - "TriggerBot"
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "2:2 [webhook]"
       - "2:2 [proxy]"
-      - "4:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"
+      # SHADOW MODE: tempban OFF for testing. To enforce, uncomment the next line.
+      # - "4:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"

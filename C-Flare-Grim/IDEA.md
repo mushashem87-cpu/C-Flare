@@ -1,3 +1,24 @@
+## PROGRESS (update 30 — FINAL Complete Engine Wiring on top of u26 + u27–u29)
+- [x] Wired ALL ready update 28 math engines cleanly on top of `C-Flare-main` (u26) + `u27–u29` + `AimTrigger v2`:
+  - `BanManager.java` (preserved `ReplayRecorder`, `DiscordLinkStore`, `PackSounds` hooks): wired `StrikeLedger` (prevents ban downgrade/duplicate within 20s, adds 14-day strike decay with backward-compatible 3-col `strikes.tsv`, adds `hasRecentBan(UUID)`).
+  - `ThreatShield.java` (v15): wired `BanManager.INSTANCE.hasRecentBan(...)` guard before `escalate(...)` so Shield + group bans never double-ban/double-strike.
+  - `PingSpoof.java`: wired `PingWindow` (12 × 5s = 60s rolling max tx ping) so old lag spikes after Paper's KeepAlive smoothing never false-flag.
+  - `BlinkA.java`: wired `CombatMath.StallTracker` (flags only selective movement holds >= 650 ms where transaction pongs kept arriving).
+  - `Backtrack.java`: wired `CombatMath.StallTracker` (flags only gaps > 450 ms with `attackInGap` or selective `attackInBurst`).
+  - `TriggerBotA.java`: wired `CombatMath.CooldownLock` (client-tick based, `WINDOW = 24`, no miss swings in between, uses `Attributes.ATTACK_SPEED`, alert-only under `Combat`).
+  - `HoneypotBot.java`: wired `HoneypotLayout` (random per-spawn offset/distance/height + ping-scaled lookback `HIST = 20`, Rule #6 safe).
+  - `AimLinear.java`: added `AimCorrMath` yaw/pitch Spearman coupling detection (`n=24`, alert-only under `Combat`, respects `AimExempt`).
+  - `AimSnap.java`: kept `CLIENT_TICK_END` snap-and-lock from u27 and added `SnapBackExact` exact same-mouse-count return check.
+- [x] Preserved ALL `u26` hooks (`ReplayRecorder`, `DiscordLinkStore`, `PackSounds`, `Check.java` rounding), `u27` fixes (`AimUseItem` `wind_charge`, `AimSilent`), `AimTrigger v2` (`AimTargetView`, `AimAssistLock` v2, `AimAssistTracker` v2, `TriggerBot` v2), and `u29` `punishments/en.yml` (shadow mode).
+- [ ] NOT tested: `javac` / full Gradle build (no JDK in sandbox), live Paper 1.21.11 server, real cheat/touch clients.
+
+## PROGRESS (MERGED — updates 27 + 28 + AimTrigger + 29)
+- [x] **Update 27 (Aim & Rotation):** `AimUseItem` (reads flying-packet rotation, 5 deg, `wind_charge` needs 3 mismatches), `AimSilent` (yaw+pitch vector return within 500 ms), `AimSnap` (`CLIENT_TICK_END` stream).
+- [x] **Update 28 (9 Pure Math Engines, unhooked & javac-clean):** `StatMath`, `AimCorrMath`, `AimLockMath`, `AimQuantMath`, `SnapBackExact`, `CombatMath` (`CooldownLock`, `ReactionTracker`, `RhythmTracker`, `SwitchTracker`, `StallTracker`, `SlotBurst`), `HoneypotLayout`, `PingWindow`, `StrikeLedger`.
+- [x] **AimTrigger Rewrite (supersedes u27 `AimAssistLock`/`AimAssistTracker`):** NEW `AimTargetView` (0/1/2 tick timing hypotheses), `AimAssistLock` v2 (target-relative: snap-clamp / magnet-hold / moving-lock / center-seek, Bedrock skip), `AimAssistTracker` (removed zero-pitch clause, consecutive ticks), `TriggerBot` v2 (`entry-lock <= 60ms`, `outside >= 150ms`, `ready >= 700ms`, Bedrock/end-crystal skip), `ThreatShield` v14 (AimAssistLock weight, ping/launcher dampening, TriggerBot label fix).
+- [x] **Update 29 (`punishments/en.yml`):** Removed duplicate `TriggerBot:` group (`TriggerBotGuard` only), `AimAssistGuard` = `AimAssistLock` only, weak `Aim*` heuristics returned to alert-only `Combat`, both Guard tempbans commented behind `# SHADOW MODE:`.
+- [ ] NOT tested: full Gradle build, live Paper 1.21.11 server, real cheat/touch clients, re-simulation of final AimTrigger amendments.
+
 ## PROGRESS (update 26 — Auto-Play Maroon Royal Sounds `cflare:alert` & `cflare:ban`)
 - [x] Kept Claude's exact **update 25** files untouched (`PunishmentManager.java`, `PackIcons.java` with 191 unique check icons, and `cflare-pack.zip` Maroon Royal 1.21.11).
 - [x] **NEW `PackSounds.java`:** Automatically plays `cflare:alert` (1.2s per-staff cooldown, default vol `0.65`) and `cflare:ban` (default vol `0.85`), configurable under `resource-pack.sounds.*`.

@@ -36,6 +36,10 @@ import java.util.Set;
  * every join), lag-burst dampening (6 s after a Blink / Timer flag, packet-timing heuristics x0.6), and exact cheat
  * labels for movement checks (Timer, Speed/Fly, GroundSpoof, NoFall, Blink). Hard evidence, PingSpoof, Backtrack and
  * CrystalAura are never dampened.
+ * <p>
+ * v15 (update 30): Added StrikeLedger duplicate-ban guard (skips escalation if BanManager already issued a recent ban).
+ * v14 (update 25): AimAssistLock (target-relative v2) weighs like AimAssistTracker, AimAssist* / TriggerBot get the
+ * same ping + launcher dampening as the other input-sensitive heuristics, TriggerBot has its own ban label.
  */
 public class ThreatShield extends GrimProcessor {
     private static final List<String> DEFAULT_LADDER = List.of("tempban 1d", "tempban 7d", "ban");
@@ -129,7 +133,7 @@ public class ThreatShield extends GrimProcessor {
         if (!hard) {
             weight *= graceFactor(name, now);
             weight *= pingFactor(name);
-            if (isShortcutSensitive(name) && isMobileOrLauncherBrand()) {
+            if ((isShortcutSensitive(name) || isInputSensitive(name)) && isMobileOrLauncherBrand()) {
                 double scale = launcherShortcutScale > 0.0 ? launcherShortcutScale : DEFAULT_LAUNCHER_SCALE;
                 weight *= scale;
             }
@@ -184,6 +188,10 @@ public class ThreatShield extends GrimProcessor {
             perCheck.clear();
             familyChecks.clear();
             hardEvidenceChecks.clear();
+            if (BanManager.INSTANCE.hasRecentBan(player.getUniqueId())) {
+                LogUtil.info("C-Flare Shield v15 [" + breakdown + "]: skipped duplicate escalation for " + player.getName());
+                return;
+            }
             escalate(detectedLabel, breakdown);
         }
     }
@@ -239,7 +247,8 @@ public class ThreatShield extends GrimProcessor {
                 || name.startsWith("AimConsistency") || name.startsWith("ClickEntropy") || name.startsWith("AttackTiming")
                 || name.startsWith("AttackBurst") || name.startsWith("AttackRate") || name.startsWith("SwingOrder")
                 || name.startsWith("BlockBurst") || name.startsWith("DigBurst") || name.startsWith("UseItemBurst")
-                || name.startsWith("PacketFlood") || name.startsWith("ClickFlood") || name.startsWith("SwingFlood");
+                || name.startsWith("PacketFlood") || name.startsWith("ClickFlood") || name.startsWith("SwingFlood")
+                || name.startsWith("TriggerBot");
     }
 
     private double graceFactor(String name, long now) {
@@ -257,7 +266,8 @@ public class ThreatShield extends GrimProcessor {
     private double pingFactor(String name) {
         int ping = safePing();
         if (isShortcutSensitive(name) || name.startsWith("AimJitter") || name.startsWith("AimSnappy")
-                || name.startsWith("FastPlace") || name.startsWith("Blink") || name.startsWith("ScaffoldRhythm") || name.startsWith("ScaffoldSnap") || name.startsWith("AimConsistency") || name.startsWith("ClickEntropy")) {
+                || name.startsWith("FastPlace") || name.startsWith("Blink") || name.startsWith("ScaffoldRhythm") || name.startsWith("ScaffoldSnap") || name.startsWith("AimConsistency") || name.startsWith("ClickEntropy")
+                || isInputSensitive(name)) {
             if (ping >= 300) return 0.45;
             if (ping >= 180) return 0.65;
         }
@@ -289,6 +299,11 @@ public class ThreatShield extends GrimProcessor {
     private static boolean isShortcutSensitive(String name) {
         return name.startsWith("MaceB") || name.startsWith("MaceD")
                 || name.startsWith("SilentSwap") || name.startsWith("HotbarSpam");
+    }
+
+    /** Aim / trigger evidence depends on the input device (touch drags, low FPS, macros), so it is dampened like shortcuts. */
+    private static boolean isInputSensitive(String name) {
+        return name.startsWith("AimAssist") || name.startsWith("TriggerBot");
     }
 
     private static String familyOf(String name) {
@@ -356,7 +371,7 @@ public class ThreatShield extends GrimProcessor {
         else if (name.startsWith("AimUseItem")) def = 10.0;
         else if (name.startsWith("Hitboxes") || name.startsWith("AimSilent")) def = 12.0;
         else if (name.startsWith("SilentSwap") || name.startsWith("MaceA") || name.startsWith("MaceB") || name.startsWith("MaceD")) def = 10.0;
-        else if (name.startsWith("Reach") || name.startsWith("AuraSwitch") || name.startsWith("AimAssistTracker")
+        else if (name.startsWith("Reach") || name.startsWith("AuraSwitch") || name.startsWith("AimAssistTracker") || name.startsWith("AimAssistLock")
                 || name.startsWith("AimInvalid") || name.startsWith("AimSnappy") || name.startsWith("TriggerBot")
                 || name.startsWith("AutoTotem")) def = 10.0;
         else if (name.startsWith("VelocityCheck") || name.startsWith("KeepSprint") || name.startsWith("Critical")
@@ -423,11 +438,11 @@ public class ThreatShield extends GrimProcessor {
         if (name.equals("BadPacketsJ") || name.startsWith("AimSilent") || name.startsWith("AimUseItem")) return "SilentRotation";
         if (name.startsWith("AntiKB") || name.startsWith("VelocityCheck") || name.startsWith("Knockback")) return "Anti-Knockback";
         if (name.startsWith("KeepSprint")) return "KeepSprint";
-        if (name.startsWith("TriggerBot") || name.startsWith("AttackTiming") || name.startsWith("ClickEntropy") || name.startsWith("AutoClicker")) return "AutoClicker / TriggerBot";
+        if (name.startsWith("TriggerBot")) return "TriggerBot";
+        if (name.startsWith("AttackTiming") || name.startsWith("ClickEntropy") || name.startsWith("AutoClicker")) return "AutoClicker / TriggerBot";
         if (name.startsWith("SwingOrder") || name.startsWith("NoSwing")) return "Killaura (NoSwing)";
         if (name.startsWith("Hitboxes")) return "Hitboxes";
         if (name.startsWith("Reach")) return "Reach";
-        if (name.startsWith("TriggerBot")) return "TriggerBot";
         if (name.startsWith("AimAssistLock") || name.startsWith("AimAssistTracker")) return "AimAssist";
         if (name.startsWith("Aim")) return "AimAssist / Killaura";
         if (name.startsWith("Scaffold") || name.startsWith("FastPlace") || name.startsWith("BlockBurst")) return "Scaffold / AutoBridge";
@@ -450,7 +465,7 @@ public class ThreatShield extends GrimProcessor {
         String playerName = player.getName();
         int strike = BanManager.INSTANCE.addStrike(player.getUniqueId());
         String step = effLadder.get(Math.min(strike - 1, effLadder.size() - 1)).trim();
-        String reason = detectedLabel + " detected (C-Flare Shield v14, strike " + strike + ")";
+        String reason = detectedLabel + " detected (C-Flare Shield v15, strike " + strike + ")";
 
         String command;
         if (step.equalsIgnoreCase("kick")) {
@@ -464,7 +479,7 @@ public class ThreatShield extends GrimProcessor {
             return;
         }
 
-        LogUtil.info("C-Flare Shield v14 [" + breakdown + "]: " + playerName + " reached threshold -> " + command);
+        LogUtil.info("C-Flare Shield v15 [" + breakdown + "]: " + playerName + " reached threshold -> " + command);
         final String finalCommand = command;
         GrimAPI.INSTANCE.getScheduler().getGlobalRegionScheduler().run(GrimAPI.INSTANCE.getGrimPlugin(), () ->
                 GrimAPI.INSTANCE.getPlatformServer().dispatchCommand(

@@ -32,17 +32,14 @@ import java.util.concurrent.ThreadLocalRandom;
 @CheckData(name = "Honeypot", stableKey = "cflare.combat.honeypot",
         description = "Attacked an invisible hidden bot that no normal client can see or aim at")
 public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
-    private static final int HIST = 8;
+    private static final int HIST = 20;
     private static final int WARMUP_TICKS = 20;
     private static final double BASE_EYE = 1.62;
     private static final int MAX_BOTS = 3;
     private static final long MULTI_WINDOW_MS = 1000L;
 
-    // layout of the bots: yaw offset from the view direction (180 = straight behind), distance factor, sway phase.
-    // +-105 degrees is outside the horizontal field of view of every vanilla FOV setting.
-    private static final float[] YAW_OFFSET = {180.0f, 255.0f, 105.0f};
-    private static final double[] DIST_FACTOR = {1.0, 0.85, 1.25};
-    private static final double[] SWAY_PHASE = {0.0, 2.1, 4.2};
+    // Randomised per-spawn layout behind the player's FOV (wired with HoneypotLayout in update 30).
+    private HoneypotLayout layout;
 
     // No initialisers on config-loaded fields: onReload runs inside Check.<init> before subclass initialisers.
     private boolean configLoaded;
@@ -189,6 +186,10 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
     private void spawnBots() {
         int count = activeBotCount();
         boolean hide = configLoaded ? invisible : true;
+        layout = HoneypotLayout.random(count, ThreadLocalRandom.current());
+        if (!layout.valid()) {
+            layout = HoneypotLayout.fixed(count, ThreadLocalRandom.current());
+        }
         int spawned = 0;
         try {
             for (int i = 0; i < count; i++) {
@@ -250,15 +251,17 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
         }
     }
 
-    /** Behind the view direction (see YAW_OFFSET), with a slow sway so it does not look like a fixed point. */
+    /** Behind the view direction using randomised HoneypotLayout offsets and sway. */
     private double[] botPosition(int index) {
         double baseDist = distance > 0.0 ? distance : 3.2;
-        float sway = (float) (20.0 * Math.sin(ticks * 0.15 + SWAY_PHASE[index]));
-        float yaw = clientYaw + YAW_OFFSET[index] + sway;
-        double dist = baseDist * DIST_FACTOR[index];
+        HoneypotLayout activeLayout = layout;
+        double yawOffset = activeLayout != null ? activeLayout.yawAt(index, ticks) : 180.0;
+        double distFactor = activeLayout != null ? activeLayout.distFactor[index] : 1.0;
+        float yaw = (float) (clientYaw + yawOffset);
+        double dist = baseDist * distFactor;
         return new double[]{
                 clientX + HoneypotMath.forwardX(yaw) * dist,
-                clientY + 0.5,
+                clientY + 0.5 + (activeLayout != null ? activeLayout.height[index] : 0.0),
                 clientZ + HoneypotMath.forwardZ(yaw) * dist
         };
     }
@@ -276,7 +279,8 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
 
         int botCount = botHistCount[index];
         if (eyeCount == 0 || botCount == 0) return;
-        int n = Math.min(Math.min(eyeCount, botCount), 5); // last 5 ticks: lag tolerant
+        int lookback = HoneypotLayout.historyTicks(safePing(), HIST);
+        int n = Math.min(Math.min(eyeCount, botCount), lookback);
 
         double[][] eyes = new double[n][];
         float[][] rots = new float[n][];
@@ -296,7 +300,7 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
             lastTouchedBot = index;
             lastTouchedMs = now;
             flag("angle=" + Math.round(angle) + "deg, bot#" + index + "="
-                    + Math.round(baseDist * DIST_FACTOR[index] * 10.0) / 10.0 + "b"
+                    + Math.round(baseDist * (layout != null ? layout.distFactor[index] : 1.0) * 10.0) / 10.0 + "b"
                     + (invisible || !configLoaded ? ", invis" : "")
                     + (multi ? ", multi-bot" : ""));
         }
@@ -333,6 +337,14 @@ public class HoneypotBot extends Check implements PreViaPacketReceiveListener {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < 9; i++) sb.append(alphabet.charAt(random.nextInt(alphabet.length())));
         return sb.toString();
+    }
+
+    private int safePing() {
+        try {
+            return Math.max(0, player.getTransactionPing());
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 
     private static double clamp(double value, double min, double max) {

@@ -12,13 +12,11 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Backtrack / FakeLag combat check.
+ * Backtrack / FakeLag combat check (wired with CombatMath.StallTracker in update 30).
  * <p>
- * Vanilla clients send a movement/flying packet roughly every tick (~50 ms) even when standing still.
- * Backtrack / FakeLag modules suppress or hold movement packets while continuing to send attacks against
- * stale (closer) target positions. Flags repeated attacks occurring more than 450 ms after the last
- * movement packet. Skips high-ping connections (> 220 ms) and warmup ticks after join so brief lag spikes
- * never cause false flags.
+ * Flags repeated episodes where movement packets were held (> 450 ms) and either an attack arrived
+ * during the missing-movement gap or the stall was selective (pongs kept arriving) with an attack in
+ * the release burst. Legitimate GC pauses and network stalls are filtered out.
  */
 @CheckData(name = "Backtrack", stableKey = "cflare.combat.backtrack",
         description = "Suppressed movement updates while landing attacks (Backtrack / FakeLag)", decay = 0.02)
@@ -27,7 +25,7 @@ public class Backtrack extends Check implements PreViaPacketReceiveListener {
     private static final int MAX_PING_MS = 220;
     private static final int WARMUP_TICKS = 40;
 
-    private long lastFlyingMs = 0L;
+    private final CombatMath.StallTracker stallTracker = new CombatMath.StallTracker();
     private long ticks = 0L;
     private double buffer = 0.0;
 
@@ -39,32 +37,42 @@ public class Backtrack extends Check implements PreViaPacketReceiveListener {
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
         if (player.disableGrim) return;
         PacketTypeCommon type = event.getPacketType();
+        long now = System.currentTimeMillis();
+
+        if (isTransaction(type)) {
+            stallTracker.onPong(now);
+            return;
+        }
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
             ticks++;
-            lastFlyingMs = System.currentTimeMillis();
+            CombatMath.StallTracker.Episode ep = stallTracker.onTick(now);
+            if (ticks < WARMUP_TICKS || ep == null) return;
+
+            int ping = safePing();
+            if (ping > MAX_PING_MS) return;
+
+            boolean suspicious = ep.gapMs > MAX_GAP_MS && (ep.attackInGap || (ep.selective && ep.attackInBurst));
+            if (suspicious) {
+                buffer += 1.0;
+                if (buffer >= 3.0) {
+                    flag("gap=" + ep.gapMs + "ms burst=" + ep.burstTicks + "t"
+                            + (ep.selective ? " selective" : "")
+                            + (ep.attackInGap ? " atk-gap" : " atk-burst")
+                            + " ping=" + ping + "ms");
+                    buffer = 1.0;
+                }
+            } else {
+                buffer = Math.max(0.0, buffer - 0.25);
+            }
             return;
         }
 
         boolean attack = type == PacketType.Play.Client.ATTACK
                 || (type == PacketType.Play.Client.INTERACT_ENTITY
                 && new WrapperPlayClientInteractEntity(event).getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK);
-        if (!attack) return;
-
-        if (ticks < WARMUP_TICKS || lastFlyingMs == 0L) return;
-
-        int ping = safePing();
-        if (ping > MAX_PING_MS) return;
-
-        long gap = System.currentTimeMillis() - lastFlyingMs;
-        if (gap > MAX_GAP_MS) {
-            buffer += 1.0;
-            if (buffer >= 4.0) {
-                flag("move-gap=" + gap + "ms ping=" + ping + "ms");
-                buffer = 1.5;
-            }
-        } else if (gap < 150L) {
-            buffer = Math.max(0.0, buffer - 0.15);
+        if (attack && ticks >= WARMUP_TICKS) {
+            stallTracker.onAttack(now);
         }
     }
 

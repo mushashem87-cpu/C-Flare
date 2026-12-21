@@ -10,12 +10,12 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 import org.jetbrains.annotations.NotNull;
 
 /**
- * PingSpoof detector.
+ * PingSpoof detector (wired with PingWindow in update 30).
  * <p>
  * PingSpoof modules delay KEEP_ALIVE replies to fake higher ping while continuing to answer
  * TRANSACTION/PING packets and send normal movement ticks at low latency.
- * Flags when {@code keepAlivePing - transactionPing >= 180 ms} persists across multiple samples
- * (checked once every 20 flying ticks after warmup), avoiding false flags from transient lag spikes.
+ * Compares keepAlivePing against the 60-second rolling MAX transaction ping (via {@link PingWindow})
+ * so an old lag spike that Paper's KeepAlive smoothing has not forgotten yet never false-flags.
  */
 @CheckData(name = "PingSpoof", stableKey = "cflare.packet.pingspoof",
         description = "KeepAlive ping is artificially inflated far above real transaction ping", decay = 0.02)
@@ -25,6 +25,7 @@ public class PingSpoof extends Check implements PreViaPacketReceiveListener {
     private static final int MIN_PING_DIFF_MS = 180;
     private static final double MIN_PING_RATIO = 2.0;
 
+    private final PingWindow txWindow = new PingWindow(12, 5_000L);
     private long ticks = 0L;
     private double buffer = 0.0;
 
@@ -45,13 +46,18 @@ public class PingSpoof extends Check implements PreViaPacketReceiveListener {
         int txPing = safeTxPing();
         if (txPing <= 0 || keepAlivePing <= 0) return;
 
-        int diff = keepAlivePing - txPing;
-        double ratio = (double) keepAlivePing / Math.max(10.0, txPing);
+        long now = System.currentTimeMillis();
+        txWindow.add(now, txPing);
+        if (txWindow.filledBuckets(now) < 2) return;
+
+        int baselineTx = Math.max(txPing, txWindow.max(now));
+        int diff = keepAlivePing - baselineTx;
+        double ratio = (double) keepAlivePing / Math.max(10.0, baselineTx);
 
         if (diff >= MIN_PING_DIFF_MS && ratio >= MIN_PING_RATIO) {
             buffer += 1.0;
             if (buffer >= 4.0) {
-                flag("ka=" + keepAlivePing + "ms tx=" + txPing + "ms diff=" + diff + "ms");
+                flag("ka=" + keepAlivePing + "ms tx=" + txPing + "ms maxTx=" + baselineTx + "ms diff=" + diff + "ms");
                 buffer = 1.5;
             }
         } else {

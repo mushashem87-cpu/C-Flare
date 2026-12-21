@@ -60,4 +60,26 @@ public final class SnapBackMath {
         }
         return Math.abs(wrap(sum)) <= tolerance;
     }
+
+    /**
+     * Same idea as {@link #isMultiTickReturn} but on the (yaw, pitch) vector, so a diagonal snap counts and a
+     * coincidence on only one axis does not. span = samples from departure to return (2..4).
+     */
+    public static boolean isVectorReturn(float[] yaw, float[] pitch, int span, float minSpike, float maxHold,
+                                         float tolerance) {
+        if (span < 2 || yaw.length < span || pitch.length < span) return false;
+        int end = yaw.length - 1;
+        int start = end - span + 1;
+        if (Math.hypot(wrap(yaw[start]), pitch[start]) < minSpike
+                || Math.hypot(wrap(yaw[end]), pitch[end]) < minSpike) return false;
+
+        float sumYaw = wrap(yaw[start]) + wrap(yaw[end]);
+        float sumPitch = pitch[start] + pitch[end];
+        for (int i = start + 1; i < end; i++) {
+            if (Math.hypot(wrap(yaw[i]), pitch[i]) > maxHold) return false;
+            sumYaw += wrap(yaw[i]);
+            sumPitch += pitch[i];
+        }
+        return Math.hypot(wrap(sumYaw), sumPitch) <= tolerance;
+    }
 }

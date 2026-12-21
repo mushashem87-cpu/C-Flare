@@ -27,10 +27,12 @@ public class AimSilent extends Check implements RotationListener {
     private static final long ATTACK_WINDOW_MS = 900L;
     private static final long WINDOW_MS = 25_000L;
     private static final int EVENTS_TO_FLAG = 2;
+    private static final long MAX_RETURN_MS = 500L;
 
     // 4-sample sliding windows (index 3 is newest)
     private final float[] yawHist = new float[4];
     private final float[] pitchHist = new float[4];
+    private final long[] timeHist = new long[4];
     private final ArrayDeque<Long> events = new ArrayDeque<>();
 
     public AimSilent(GrimPlayer player) {
@@ -47,20 +49,22 @@ public class AimSilent extends Check implements RotationListener {
         float yawDelta = rotationUpdate.deltaYaw();
         float pitchDelta = rotationUpdate.deltaPitch();
 
-        float prevYaw = yawHist[3];
-        float prevPitch = pitchHist[3];
         push(yawHist, yawDelta);
         push(pitchHist, pitchDelta);
+        long time = System.currentTimeMillis();
+        System.arraycopy(timeHist, 1, timeHist, 0, timeHist.length - 1);
+        timeHist[timeHist.length - 1] = time;
 
+        // Rotation updates only arrive when the camera moves, so also require the return to be quick.
         String kind = null;
-        if (SnapBackMath.isThereAndBack(prevYaw, yawDelta, MIN_SPIKE_1T, TOL_1T)
-                || SnapBackMath.isThereAndBack(prevPitch, pitchDelta, MIN_SPIKE_1T, TOL_1T)) {
+        if (time - timeHist[2] <= MAX_RETURN_MS
+                && SnapBackMath.isVectorReturn(yawHist, pitchHist, 2, MIN_SPIKE_1T, 0.0f, TOL_1T)) {
             kind = "1t-snap";
-        } else if (SnapBackMath.isMultiTickReturn(yawHist, 3, MIN_SPIKE_MT, MAX_HOLD_MT, TOL_MT)
-                || SnapBackMath.isMultiTickReturn(pitchHist, 3, MIN_SPIKE_MT, MAX_HOLD_MT, TOL_MT)) {
+        } else if (time - timeHist[1] <= MAX_RETURN_MS
+                && SnapBackMath.isVectorReturn(yawHist, pitchHist, 3, MIN_SPIKE_MT, MAX_HOLD_MT, TOL_MT)) {
             kind = "2t-plateau";
-        } else if (SnapBackMath.isMultiTickReturn(yawHist, 4, MIN_SPIKE_MT, MAX_HOLD_MT, TOL_MT)
-                || SnapBackMath.isMultiTickReturn(pitchHist, 4, MIN_SPIKE_MT, MAX_HOLD_MT, TOL_MT)) {
+        } else if (time - timeHist[0] <= MAX_RETURN_MS
+                && SnapBackMath.isVectorReturn(yawHist, pitchHist, 4, MIN_SPIKE_MT, MAX_HOLD_MT, TOL_MT)) {
             kind = "3t-plateau";
         }
 
