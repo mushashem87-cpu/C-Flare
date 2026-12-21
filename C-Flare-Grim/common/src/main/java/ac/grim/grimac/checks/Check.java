@@ -138,8 +138,8 @@ public class Check extends GrimProcessor implements AbstractCheck {
         lastViolationTime = System.currentTimeMillis();
         violations++;
         String verboseWithoutGl = verbose.get().replaceAll(" /gl .*", "");
-        ac.grim.grimac.manager.replay.ReplayRecorder.recordFlag(player, this, violations, verboseWithoutGl);
-        ac.grim.grimac.manager.discord.DiscordLinkStore.sendFlagEmbed(player, this, violations, verboseWithoutGl);
+        ac.grim.grimac.manager.replay.ReplayRecorder.recordFlag(player, this, (int) Math.round(violations), verboseWithoutGl);
+        ac.grim.grimac.manager.discord.DiscordLinkStore.sendFlagEmbed(player, this, (int) Math.round(violations), verboseWithoutGl);
         GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
                 .recordFlagFromCheck(player, this, violations, verboseWithoutGl);
         return true;
@@ -158,8 +158,8 @@ public class Check extends GrimProcessor implements AbstractCheck {
         player.checkManager.get(ac.grim.grimac.manager.shield.ThreatShield.class).onFlag(this);
         lastViolationTime = System.currentTimeMillis();
         violations++;
-        ac.grim.grimac.manager.replay.ReplayRecorder.recordFlag(player, this, violations, rendered.get());
-        ac.grim.grimac.manager.discord.DiscordLinkStore.sendFlagEmbed(player, this, violations, rendered.get());
+        ac.grim.grimac.manager.replay.ReplayRecorder.recordFlag(player, this, (int) Math.round(violations), rendered.get());
+        ac.grim.grimac.manager.discord.DiscordLinkStore.sendFlagEmbed(player, this, (int) Math.round(violations), rendered.get());
         GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
                 .recordFlagDataFromCheck(player, this, violations, verboseData);
         return true;
