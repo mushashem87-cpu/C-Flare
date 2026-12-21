@@ -7,6 +7,8 @@ import ac.grim.grimac.api.config.ConfigReloadable;
 import ac.grim.grimac.api.event.events.CommandExecuteEvent;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.events.packets.ProxyAlertMessenger;
+import ac.grim.grimac.manager.resourcepack.EmbeddedPackServer;
+import ac.grim.grimac.manager.resourcepack.PackIcons;
 import ac.grim.grimac.platform.api.player.PlatformPlayer;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.LogUtil;
@@ -121,10 +123,19 @@ public class PunishmentManager implements ConfigReloadable {
         }
     }
 
+    private String severityIcon(int vl) {
+        if (vl >= severityCritical) return PackIcons.CRIT;
+        if (vl >= severityHigh) return PackIcons.HIGH;
+        if (vl >= severityMedium) return PackIcons.MED;
+        return PackIcons.LOW;
+    }
+
     private String replaceAlertPlaceholders(String original, int vl, Check check, String verbose) {
         return MessageUtil.replacePlaceholders(player, original
                 .replace("[alert]", alertString)
                 .replace("[proxy]", proxyAlertString)
+                .replace("%check_icon%", EmbeddedPackServer.useIcons() ? PackIcons.forCheck(check.getCheckName()) : "")
+                .replace("%severity_icon%", EmbeddedPackServer.useIcons() ? severityIcon(vl) : "")
                 .replace("%check_name%", check.getDisplayName())
                 .replace("%experimental%", check.isExperimental() ? experimentalSymbol : "")
                 .replace("%vl%", Integer.toString(vl))

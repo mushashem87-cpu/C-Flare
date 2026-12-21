@@ -393,7 +393,9 @@ public final class AlertManagerImpl implements AlertManager, ConfigReloadable, S
      * @return listeners this message was sent to, null means console
      */
     public Set<PlatformPlayer> sendAlert(Component component, @Nullable Set<@Nullable PlatformPlayer> excluding) {
-        return AlertType.NORMAL.send(component, excluding);
+        Set<PlatformPlayer> sent = AlertType.NORMAL.send(component, excluding);
+        ac.grim.grimac.manager.resourcepack.PackSounds.playAlert(sent);
+        return sent;
     }
 
     @Contract(pure = true)

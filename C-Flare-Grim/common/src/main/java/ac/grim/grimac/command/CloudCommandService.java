@@ -64,6 +64,7 @@ public class CloudCommandService implements CommandService {
         new GrimTestWebhook().register(commandManager, commandArguments);
         new GrimMute().register(commandManager, commandArguments);
         new GrimBan().register(commandManager, commandArguments);
+        new GrimDislink().register(commandManager, commandArguments);
         new GrimExempt().register(commandManager, commandArguments);
 
         final RequirementPostprocessor<Sender, SenderRequirement>

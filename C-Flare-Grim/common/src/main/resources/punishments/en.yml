@@ -1,4 +1,4 @@
-# C-Flare v20 Punishments — Hard on Cheats, Fair to Legit / Touch Launcher Players
+# C-Flare v25 FINAL Punishments (AimAssist v2 + TriggerBot v2 + no-miss + touch-launcher safety) — Hard on Cheats, Fair to Legit / Touch Launcher Players
 # Hard exploits ban decisively; chat/UI floods kick; heuristic checks require repeated evidence.
 
 Punishments:
@@ -121,11 +121,31 @@ Punishments:
       - "!AimSilent"
       - "!AimUseItem"
       - "!AimInvalid"
+      - "!AimAssistTracker"
+      - "!AimAssistLock"
+      - "!AimConsistency"
+      - "!AimSnap"
+      - "!AimSnappy"
+      - "!AimSnappyPitch"
       - "FastStab"
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
+  AimAssistGuard:
+    remove-violations-after: 300
+    checks:
+      - "AimAssistLock"
+      - "AimAssistTracker"
+      - "AimSnap"
+      - "AimSnappy"
+      - "AimSnappyPitch"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "3:3 [proxy]"
+      - "6:0 cflare tempban %player% 1d AimAssist detected (C-Flare)"
   SilentRotation:
     remove-violations-after: 600
     checks:
@@ -388,3 +408,14 @@ Punishments:
       - "3:3 [webhook]"
       - "8:0 cflare kick %player% &cSuspicious action burst (C-Flare)"
       - "14:0 cflare tempban %player% 12h Killaura / Scaffold burst (C-Flare)"
+
+  TriggerBotGuard:
+    remove-violations-after: 300
+    checks:
+      - "TriggerBot"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "2:2 [proxy]"
+      - "4:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"

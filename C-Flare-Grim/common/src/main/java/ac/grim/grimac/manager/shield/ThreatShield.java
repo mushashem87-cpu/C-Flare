@@ -427,6 +427,8 @@ public class ThreatShield extends GrimProcessor {
         if (name.startsWith("SwingOrder") || name.startsWith("NoSwing")) return "Killaura (NoSwing)";
         if (name.startsWith("Hitboxes")) return "Hitboxes";
         if (name.startsWith("Reach")) return "Reach";
+        if (name.startsWith("TriggerBot")) return "TriggerBot";
+        if (name.startsWith("AimAssistLock") || name.startsWith("AimAssistTracker")) return "AimAssist";
         if (name.startsWith("Aim")) return "AimAssist / Killaura";
         if (name.startsWith("Scaffold") || name.startsWith("FastPlace") || name.startsWith("BlockBurst")) return "Scaffold / AutoBridge";
         if (name.contains("Timer")) return "Timer";
@@ -448,7 +450,7 @@ public class ThreatShield extends GrimProcessor {
         String playerName = player.getName();
         int strike = BanManager.INSTANCE.addStrike(player.getUniqueId());
         String step = effLadder.get(Math.min(strike - 1, effLadder.size() - 1)).trim();
-        String reason = detectedLabel + " detected (C-Flare Shield v10, strike " + strike + ")";
+        String reason = detectedLabel + " detected (C-Flare Shield v14, strike " + strike + ")";
 
         String command;
         if (step.equalsIgnoreCase("kick")) {
@@ -462,7 +464,7 @@ public class ThreatShield extends GrimProcessor {
             return;
         }
 
-        LogUtil.info("C-Flare Shield v10 [" + breakdown + "]: " + playerName + " reached threshold -> " + command);
+        LogUtil.info("C-Flare Shield v14 [" + breakdown + "]: " + playerName + " reached threshold -> " + command);
         final String finalCommand = command;
         GrimAPI.INSTANCE.getScheduler().getGlobalRegionScheduler().run(GrimAPI.INSTANCE.getGrimPlugin(), () ->
                 GrimAPI.INSTANCE.getPlatformServer().dispatchCommand(

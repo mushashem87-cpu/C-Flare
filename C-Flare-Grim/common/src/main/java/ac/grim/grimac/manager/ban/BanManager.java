@@ -2,6 +2,8 @@ package ac.grim.grimac.manager.ban;
 
 import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.manager.mute.MuteManager;
+import ac.grim.grimac.manager.discord.DiscordLinkStore;
+import ac.grim.grimac.manager.replay.ReplayRecorder;
 import ac.grim.grimac.utils.anticheat.LogUtil;
 import org.jetbrains.annotations.Nullable;
 
@@ -60,6 +62,13 @@ public final class BanManager {
         Entry entry = new Entry(newId(), uuid, clean(name), expires, clean(reason), clean(issuer), now);
         bans.put(uuid, entry);
         save();
+        try {
+            ReplayRecorder.saveBanReplay(entry);
+            DiscordLinkStore.sendBanEmbed(entry);
+            ac.grim.grimac.manager.resourcepack.PackSounds.playBanAll();
+        } catch (Throwable t) {
+            LogUtil.warn("C-Flare Replay: hook skipped for #" + entry.id() + ": " + t.getMessage());
+        }
         return entry;
     }
 

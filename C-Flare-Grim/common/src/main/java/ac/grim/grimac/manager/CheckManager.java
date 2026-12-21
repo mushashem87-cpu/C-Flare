@@ -8,19 +8,12 @@ import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.impl.autoclicker.AutoClickerA;
 import ac.grim.grimac.checks.impl.autoclicker.AutoClickerB;
 import ac.grim.grimac.checks.impl.autoclicker.ClickTracker;
+import ac.grim.grimac.checks.impl.aim.AimAssistLock;
 import ac.grim.grimac.checks.impl.aim.AimAssistTracker;
+import ac.grim.grimac.manager.replay.ReplayRecorder;
 import ac.grim.grimac.checks.impl.aim.AimInvalid;
 import ac.grim.grimac.checks.impl.aim.AimSnappyPitch;
 import ac.grim.grimac.checks.impl.aim.AimJitter;
-import ac.grim.grimac.checks.impl.aim.AimConsistency;
-import ac.grim.grimac.checks.impl.combat.AttackTiming;
-import ac.grim.grimac.checks.impl.scaffolding.ScaffoldRhythm;
-import ac.grim.grimac.checks.impl.autoclicker.ClickEntropy;
-import ac.grim.grimac.checks.impl.combat.SwingOrder;
-import ac.grim.grimac.checks.impl.scaffolding.ScaffoldSnap;
-import ac.grim.grimac.checks.impl.combat.CrystalAura;
-import ac.grim.grimac.checks.impl.combat.Backtrack;
-import ac.grim.grimac.checks.impl.cflare.PingSpoof;
 import ac.grim.grimac.checks.impl.cflare.ActionSpam;
 import ac.grim.grimac.checks.impl.cflare.AttackBurst;
 import ac.grim.grimac.checks.impl.cflare.BlockBurst;
@@ -54,6 +47,7 @@ import ac.grim.grimac.checks.impl.inventory.ChestStealerA;
 import ac.grim.grimac.checks.impl.inventory.InventoryMoveB;
 import ac.grim.grimac.checks.impl.inventory.SilentSwap;
 import ac.grim.grimac.checks.impl.combat.HoneypotBot;
+import ac.grim.grimac.checks.impl.combat.TriggerBot;
 import ac.grim.grimac.manager.shield.ThreatShield;
 import ac.grim.grimac.checks.impl.mace.MaceA;
 import ac.grim.grimac.checks.impl.mace.MaceB;
@@ -236,6 +230,7 @@ public class CheckManager implements BasicReloadable {
                 .put(SelfInteract.class, new SelfInteract(player))
                 .put(FastStab.class, new FastStab(player))
                 .put(HoneypotBot.class, new HoneypotBot(player))
+                .put(TriggerBot.class, new TriggerBot(player))
                 .put(AuraSwitch.class, new AuraSwitch(player))
                 .put(TriggerBotA.class, new TriggerBotA(player))
                 .put(VelocityCheckA.class, new VelocityCheckA(player))
@@ -251,6 +246,8 @@ public class CheckManager implements BasicReloadable {
                 .put(AimUseItem.class, new AimUseItem(player))
                 .put(AimEntropy.class, new AimEntropy(player))
                 .put(AimAssistTracker.class, new AimAssistTracker(player))
+                .put(AimAssistLock.class, new AimAssistLock(player))
+                .put(ReplayRecorder.class, new ReplayRecorder(player))
                 .put(AimInvalid.class, new AimInvalid(player))
 
                 // C-Flare v12-v14 packet guards + combat mute
@@ -274,15 +271,6 @@ public class CheckManager implements BasicReloadable {
                 .put(AimSnappy.class, new AimSnappy(player))
                 .put(AimSnappyPitch.class, new AimSnappyPitch(player))
                 .put(AimJitter.class, new AimJitter(player))
-                .put(AimConsistency.class, new AimConsistency(player))
-                .put(AttackTiming.class, new AttackTiming(player))
-                .put(ScaffoldRhythm.class, new ScaffoldRhythm(player))
-                .put(ClickEntropy.class, new ClickEntropy(player))
-                .put(SwingOrder.class, new SwingOrder(player))
-                .put(ScaffoldSnap.class, new ScaffoldSnap(player))
-                .put(CrystalAura.class, new CrystalAura(player))
-                .put(Backtrack.class, new Backtrack(player))
-                .put(PingSpoof.class, new PingSpoof(player))
                 .put(InventoryMoveA.class, new InventoryMoveA(player))
                 .put(InventoryMoveB.class, new InventoryMoveB(player))
                 .put(SilentSwap.class, new SilentSwap(player))

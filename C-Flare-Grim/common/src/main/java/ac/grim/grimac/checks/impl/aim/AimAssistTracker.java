@@ -61,8 +61,8 @@ public class AimAssistTracker extends Check implements RotationListener {
         double decel = AimPredictMath.monotonicDecreaseRatio(orderedYaw);
         double zeroPitch = AimStats.zeroFraction(pitchWindow, 1.0E-4f);
 
-        boolean smoothAssist = (jerk <= 0.65 && decel >= 0.55)
-                || (jerk <= 0.40 && zeroPitch >= 0.70);
+        boolean smoothAssist = (jerk <= 0.78 && decel >= 0.48)
+                || (jerk <= 0.48 && zeroPitch >= 0.65);
 
         if (smoothAssist) {
             buffer += 1.0;
@@ -70,7 +70,7 @@ public class AimAssistTracker extends Check implements RotationListener {
                 flag("jerk=" + Math.round(jerk * 100.0) / 100.0
                         + " decel=" + Math.round(decel * 100) + "%"
                         + " zP=" + Math.round(zeroPitch * 100) + "%");
-                buffer = 0.75;
+                buffer = 0.6;
             }
         } else {
             buffer = Math.max(0.0, buffer - 0.35);

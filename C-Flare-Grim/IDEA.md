@@ -1,3 +1,9 @@
+## PROGRESS (update 26 — Auto-Play Maroon Royal Sounds `cflare:alert` & `cflare:ban`)
+- [x] Kept Claude's exact **update 25** files untouched (`PunishmentManager.java`, `PackIcons.java` with 191 unique check icons, and `cflare-pack.zip` Maroon Royal 1.21.11).
+- [x] **NEW `PackSounds.java`:** Automatically plays `cflare:alert` (1.2s per-staff cooldown, default vol `0.65`) and `cflare:ban` (default vol `0.85`), configurable under `resource-pack.sounds.*`.
+- [x] Hooked `PackSounds.playAlert(sent)` into `AlertManagerImpl.sendAlert(...)` and `PackSounds.playBanAll()` into `BanManager.ban(...)`.
+- [ ] NOT tested: full Gradle build, live Paper 1.21.11 server, in-game audio playback.
+
 # C-Flare (Grim fork, Minecraft Java 1.21.11) - IDEA.md
 
 Made in IRAQ - CloudFlareiq
@@ -9,6 +15,56 @@ Made in IRAQ - CloudFlareiq
 4. A false flag on a legit player is a bug. Fix thresholds first, ban ladders second.
 5. Say plainly what was NOT tested.
 6. `Check.onReload` runs INSIDE the Check constructor (before the subclass fields are initialised). Never use an instance field object (null there) or an initialiser on a config-loaded field (it overwrites the value) in onReload. Use static holders or no initialiser.
+
+## PROGRESS (update 25 - Maroon Royal pack v2: one icon per check)
+- [x] New `cflare-pack.zip`: unique 13x9 glyph for all 191 `@CheckData` checks (`\uE200`-`\uE2BE`), redrawn badges / wordmark / portrait, new `alert.ogg` / `ban.ogg`. Old codes `\uE100`-`\uE125` keep their meaning.
+- [x] `PackIcons.java`: exact check-name map + old family fallback.
+- [x] `PunishmentManager`: new alert placeholders `%check_icon%` and `%severity_icon%` (opt-in, add to `alerts-format` in messages.yml; empty when `resource-pack.use-icons: false`).
+- [ ] Not wired: the plugin still does not play `cflare:alert` / `cflare:ban`.
+- [ ] NOT tested: full Gradle build, live 1.21.11 client/server. `PackIcons.java` was compiled on its own.
+
+## PROGRESS (update 24 — FINAL MERGED: u21 + u22 + u23, AimAssist & TriggerBot Focus)
+- [x] **Single all-in-one update zip** combining everything from updates 21 → 23 cleanly:
+  1. **AimAssist protection:** NEW `AimAssistLock` (pull-and-clamp + low-variance magnet tracking), tuned `AimAssistTracker`, `HoneypotBot` v3, `AimAssistGuard` punishment group (`6:0` 1d tempban `AimAssist detected (C-Flare)`), excluded from alert-only `Combat` group.
+  2. **TriggerBot protection:** NEW `TriggerBot` (`cooldown-lock` + `rapid-trigger`, skips ping > 200ms), `TriggerBotGuard` punishment group (`4:0` 1d tempban `TriggerBot detected (C-Flare)`), `ThreatShield v13` scoring & labels.
+  3. **Discord `/dislink` + Webhook Alerts:** `GrimDislink.java` + `DiscordLinkStore.java` (`/dislink <invite>`, `/dislink webhook <url>`, `/dislink test`, persisted in `plugins/C-Flare/discord.properties`, async flag & ban embeds, live `BanScreen` update).
+  4. **Ban Replay System:** `ReplayRecorder.java` (default 60s ring buffer, configurable 15–120s, saves JSON to `plugins/C-Flare/replays/` on every ban, auto-pruning; open with `C-Flare-Replay-Viewer.html`).
+  5. **Embedded Maroon Royal Iraq Resource Pack:** `common/src/main/resources/cflare-pack.zip` (MC Java `1.21.9–1.21.11`, **38 unique glyphs** for every check + Owner portrait + Iraq flag badge + custom `alert.ogg`/`ban.ogg`) served automatically via `EmbeddedPackServer.java` and mapped 1-to-1 in `PackIcons.java`.
+- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server, real AimAssist/TriggerBot clients.
+
+## PROGRESS (update 23 — 30+ Per-Check Unique Icons + TriggerBot Protection)
+- [x] **NEW `TriggerBot` check (`checks/impl/combat/TriggerBot.java`):** Detects robotic cooldown-synced (`420..1250ms`, `std <= 13ms`) and rapid (`70..260ms`, `std <= 9ms`) automatic attacks when the crosshair crosses a target. Skips ping `> 200ms`. Registered in `CheckManager`, `ThreatShield v12`, and `punishments/en.yml` (`TriggerBotGuard` `4:0` 1d tempban).
+- [x] **Maroon Royal Iraq Edition Resource Pack (`cflare-pack.zip`):** Expanded to **38 custom glyphs** (`\uE100`–`\uE125`) giving **every check its own distinct icon** (AimAssistLock, AimTracker, AimSilent, AimSnap, AimSmooth, AimInvalid, Honeypot, TriggerBot, KillAura, Reach, Hitboxes, CrystalAura, Mace, AutoClicker, AntiKB, KeepSprint, Criticals, Speed/Fly, GroundSpoof, NoFall, Timer, Blink, PingSpoof, Scaffold, FastBreak, Inv/Chest, Totem/Swap, PacketGuard, Replay, Discord, Iraq Flag, Owner Portrait).
+- [x] Updated `PackIcons.java` with 1-to-1 icon mappings for every check.
+- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server.
+
+## PROGRESS (update 22 — Embedded Maroon Royal Iraq Resource Pack + Per-Check Icons)
+- [x] **Embedded Resource Pack (`common/src/main/resources/cflare-pack.zip`):** Custom **Maroon Royal Iraq Edition** pack (MC Java `1.21.9–1.21.11`, `min_format: [69,0]`, `max_format: [75,0]`) with the owner's framed crown portrait (`pack.png` + `\uE100`), Iraq flag pride badge (`\uE110`), maroon/gold wordmark (`\uE10B`), severity badges (`LOW`/`MED`/`HIGH`/`CRIT`/`BAN`), unique icons for every check category (Aim, Combat, Move, Honeypot, Crystal/Mace, Timer/Blink, Scaffold, Clicker, Replay, Discord), and synthesized `cflare:alert` + `cflare:ban` `.ogg` sounds.
+- [x] **Built-in Pack Server (`EmbeddedPackServer.java`):** Zero-dependency JDK `HttpServer` serving `/cflare-pack.zip` with automatic SHA-1 hashing and PacketEvents `WrapperPlayServerResourcePackSend` push on player join. Supports `resource-pack.external-url` override if the host blocks extra ports.
+- [x] **Per-Check Glyph Map (`PackIcons.java`) + `BanScreen.java` Integration:** Renders the owner avatar, wordmark, Iraq badge, Replay icon, and Discord icon automatically on ban/kick screens when `resource-pack.use-icons: true`.
+- [x] Includes all update 21 changes (`AimAssistLock`, tuned `AimAssistTracker`, `AimAssistGuard`, `/dislink` + webhook alerts, `ReplayRecorder`).
+- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server.
+
+## PROGRESS (update 21 — AimAssistLock + Discord Link + Ban Replay System)
+- [x] **AimAssist root-cause diagnosis (`late7st.log`):** Player `ksoskskms` hit a zombie (`Reach VL 1`), then `Simulation` jumped VL 5→25 in 4s (`#PFHJ53`, `Speed/Fly (Simulation)`). Zero Aim/Honeypot flags fired because: (1) `HoneypotBot` only spawns bots *behind* the player (`180°/255°/105°`), so camera-nudge AimAssist targeting a real mob in front never hits them; (2) `Combat` punishment group had no ban command for `Aim*` checks (only alert/log/webhook); (3) `AimAssistTracker` thresholds missed randomized/smooth AimAssist.
+- [x] **NEW `AimAssistLock` check (`checks/impl/aim/AimAssistLock.java`):** Active-combat pull-and-clamp + low-variance magnet tracking check (skips `AimExempt`), registered in `CheckManager` & `ThreatShield v11`.
+- [x] **Tuned `AimAssistTracker` + NEW `AimAssistGuard` punishment group:** `punishments/en.yml` v21 now bans `AimAssist detected (C-Flare)` at VL 6 (`1d`), and `Combat` excludes those checks so they don't stay alert-only.
+- [x] **Discord Link on Ban/Kick Screen (`BanScreen.java`):** Added `ban-screen.discord`, `ban-screen.show-discord-on-kick` (default `false`), and `Replay: Saved (#ID)` line when replay recording is enabled.
+- [x] **NEW Ban Replay System (`manager/replay/ReplayRecorder.java`):** Per-player ring buffer (default 60s, configurable 15–120s) capturing movement, yaw/pitch, onGround, attacks/swings, nearby targets, and all check flags (`Check.recordFlag` hook). Saves async JSON replays on every `BanManager.ban(...)` to `plugins/C-Flare/replays/<BAN_ID>-<player>-<timestamp>.json` with auto-pruning (`replay.max-files`). Companion offline viewer: `C-Flare-Replay-Viewer.html`.
+- [x] **`/dislink` Command + Discord Webhook Alerts (`GrimDislink.java`, `DiscordLinkStore.java`):** In-game `/dislink <inviteUrl>`, `/dislink webhook <webhookUrl>`, `/dislink test`, `/dislink clear`, `/dislink webhook clear` (also `/cflare dislink ...`, perm `cflare.discord`). Persisted in `plugins/C-Flare/discord.properties`. Sends async Discord embed alerts for flags (4s cooldown per player/check) and bans (with Ban ID, Reason, Duration, and Replay filename), and updates `BanScreen` live.
+- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server, real AimAssist client.
+
+### update 21 config additions (optional, defaults shown)
+```yaml
+ban-screen:
+  discord: ""                 # e.g. "https://discord.gg/your-invite" (empty = hidden)
+  show-discord-on-kick: false
+replay:
+  enabled: true
+  window-seconds: 60          # 30 or 60 (15..120)
+  max-files: 100
+  folder: "replays"
+```
 
 ## PROGRESS (update 20 — MERGED: Claude + ChatGPT + C-Flare fixes)
 - [x] **CrystalAura v2 (Claude):** ping-adaptive `id-predict` (`dt < 0.6*refPing - 15`, `refPing >= 40 ms`, 2 events, only rule that cancels), `robotic-response` (`dt - ping` mean < 60 ms, std < 4.5 ms, range < 16 ms over 8 breaks x 2 windows), `multi-crystal` (3 distinct crystals / 60 ms, 2 events).
