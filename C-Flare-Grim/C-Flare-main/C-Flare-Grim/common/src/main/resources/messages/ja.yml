@@ -1,0 +1,115 @@
+# \u00BB は » (二重 >>)です。ANSI と UTF-8 はこれを異なる方法で解釈します... 場合によっては ? と表示されることがあります。
+prefix: "&#5C0010\u2726 <gradient:#800000:#E8294A><bold>C-Flare</bold></gradient> &#5C0010\u2726 &8\u00BB"
+
+alerts-enabled: "%prefix% &fアラートが有効になりました"
+alerts-disabled: "%prefix% &fアラートが無効になりました"
+verbose-enabled: "%prefix% &fVerbose enabled"
+verbose-disabled: "%prefix% &fVerbose disabled"
+brands-enabled: "%prefix% &fBrands enabled"
+brands-disabled: "%prefix% &fBrands disabled"
+client-brand-format: "%prefix% &f%player% が %brand% を使用して参加しました"
+console-specify-target: "%prefix% &cコンソールでターゲットを指定する必要があります！"
+player-not-found: "%prefix% &cプレイヤーはチェックから免除されているか、オフラインです！"
+player-not-this-server: "%prefix% &cプレイヤーはこのサーバーにいません！"
+sender-not-found: "%prefix% &c免除状態の場合、このコマンドは使用できません！"
+spectate-return: "\n%prefix% &f以前の場所に戻るにはここをクリック\n"
+cannot-spectate-return: "%prefix% &c観戦しているプレイヤー以外ではこの操作はできません"
+cannot-run-on-self: "%prefix% &c自分に対してこのコマンドは使用できません！"
+upload-log: "%prefix% &fデバッグをアップロードしました: %url%"
+upload-log-start: "%prefix% &fログをアップロード中... しばらくお待ちください"
+upload-log-not-found: "%prefix% &cそのログが見つかりません"
+upload-log-upload-failure: "%prefix% &cログのアップロード中に問題が発生しました。詳細はコンソールを確認してください"
+disconnect:
+    timeout: "<lang:disconnect.timeout>"
+    closed: "<lang:disconnect.closed>"
+    error: "<red>An error occurred whilst processing packets. Please contact the administrators."
+    blacklisted-forge: "<red>Your forge version is blacklisted due to inbuilt reach hacks.<newline><gold>Versions affected: 1.18.2-1.19.3<newline><newline><red>Please see https://github.com/MinecraftForge/MinecraftForge/issues/9309."
+run-as-player: "%prefix% &cこのコマンドはプレイヤーのみが使用できます！"
+run-as-player-or-console: "%prefix% &cこのコマンドはプレイヤーまたはコンソールからのみ使用できます！"
+webhook-not-enabled: "Discord webhooks are not enabled!"
+webhook-test-message: "test message"
+webhook-test-succeeded: "Discord webhook test succeeded!"
+webhook-test-failed: "Discord webhook test failed!"
+
+# 使用可能なプレースホルダー:
+# %prefix%
+# %player%
+# %check_name%
+# %description%
+# %experimental%
+# %vl% - 違反回数
+# %verbose% - チェックからの追加情報（全てのチェックが情報を追加するわけではありません）
+alerts-format: "%prefix% &f%player% &8\u00BB <hover:show_text:\"&#800000<bold>%check_name%%experimental%</bold> &8\u2022 %severity%<newline>&8Description: &f%description%<newline>&8----------------------<newline>&7Player: &f%player% &8| &7Ping: %ping_colored% &8| &7TPS: %tps_colored%<newline>&7Client: &f%brand_safe% &8(&f%version%&8)<newline>&7World: &f%world% &8@ &f%x% %y% %z% &8| &7Mode: &f%gamemode%<newline>&7Violations: &#A02030%vl% &8[%vl_bar%&8]<newline>&8----------------------<newline>&#A02030Click &7to spectate &f%player%\"><click:run_command:'/cflare spectate %player%'>&#800000<bold>%check_name%%experimental%</bold></click></hover> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
+alerts-format-proxy: "%prefix% &8[&#A02030proxy&8] &f%player% &8\u00BB &#800000<bold>%check_name%%experimental%</bold> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
+experimental-symbol: "*"
+
+profile:
+    - "&7======================"
+    - "%prefix% &#A02030%player% のプロファイル"
+    - "&#A02030Ping: &f%ping%"
+    - "&#A02030バージョン: &f%version%"
+    - "&#A02030クライアントブランド: &f%brand%"
+    - "&#A02030水平感度: &f%h_sensitivity%%"
+    - "&#A02030垂直感度: &f%v_sensitivity%%"
+    - "&#A02030FastMath 有効: &f%fast_math%"
+    - "&7======================"
+
+# === /cflare history ===
+# セッション単位の履歴 UI です。下記すべての行は設定可能な MiniMessage
+# テンプレートです。既定のホバーはインラインの <hover:show_text:'...'> タグと
+# 下記のホバー断片キーにあります。インラインホバーを消すとレンダラーの
+# フォールバックが使われます。
+
+grim-history-load-failure: "%prefix% &c履歴サブシステムの読み込みに失敗しました！サーバーコンソールでエラーを確認してください。"
+grim-history-disabled: "%prefix% &c履歴サブシステムは無効です！"
+grim-history-failed: "%prefix% &c履歴の読み込みに失敗しました：&7%error%"
+grim-history-unknown-player: "%prefix% &c不明なプレイヤー：&f%player%"
+grim-history-no-sessions: "%prefix% &7&f%player% &7のセッション履歴はありません。"
+grim-history-session-not-found: "%prefix% &c&f%player% &cの第 &f%ordinal% &c回セッションが見つかりません。"
+
+# セッション一覧 — 有効なプレースホルダ: %prefix% %player% %page% %max_pages%
+grim-history-header: "%prefix% &#A02030&f%player% &#A02030のセッション履歴 &8[&f%page%&7/&f%max_pages%&8]"
+# セッション概要行 — 有効なプレースホルダ:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %crashed_marker% %session_uuid% %detail_command%
+# サーバークラッシュ・kill -9・UserDisconnectEvent を発火しないチャネル RST など、
+# 接続が正常終了せずに失われたセッションでは %crashed_marker% が
+# grim-history-crashed-marker に展開されます。継続中／正常終了したセッションでは
+# 空文字列になります。
+grim-history-session: "<hover:show_text:'&#A02030セッション &7%session_uuid%<newline>&7クリックするか &e%detail_command% &7を実行<newline>&7してセッション詳細を表示します。'>%prefix% &8[&#A02030%grim_version%&8] &8[&#A02030%server_name%&8] &8[&#A02030%client_version%&8] &#A02030第 &f%ordinal% &#A02030回セッション、時間 &f%duration%&#A02030、違反 &c%violations%&#A02030 件 &8[&c%unique_checks%&8]%crashed_marker% &8(&7%timeago% 前&8)</hover>"
+
+# closed_at == last_activity のセッション（つまり次回起動時のクラッシュ掃引で
+# スタンプされ、切断パスを通っていない行）に対して %crashed_marker% に
+# 差し込まれるインラインマーカーです。先頭にスペースを含めることで、
+# 表示時は自然に読め、空のときはきれいに消えます。
+grim-history-crashed-marker: " &8(&cクラッシュ&8)"
+
+# セッション詳細 — 有効なプレースホルダ:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %bucket_size%
+grim-history-detail-header: "%prefix% &#A02030&f%player% &#A02030の第 &f%ordinal% &#A02030回セッションの詳細："
+grim-history-detail-meta1: "%prefix% &#A02030C-Flare: &f%grim_version%&#A02030, サーバー: &f%server_name%&#A02030, 時間: &f%duration%&#A02030, 日時: &7%timeago% 前"
+grim-history-detail-meta2: "%prefix% &#A02030クライアント: &f%client_version%&#A02030, ブランド: &f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &#A02030違反: &8(合計 %violations% 件、ユニーク %unique_checks% 件)"
+grim-history-detail-empty: "%prefix% &7- (なし)"
+# グループ化された行（デフォルト） — 有効なプレースホルダ: %prefix% %offset% %checks_list%
+#   %bucket_start% %bucket_end% %bucket_hover_entries%
+#   %checks_list% は grim-history-check-count の項目を ", " で連結したものです
+grim-history-detail-group: "<hover:show_text:'&#A02030%bucket_start%–%bucket_end% の違反:%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&#A02030%offset%&8)</hover>"
+grim-history-detail-group-hover: "&#A02030%bucket_start%–%bucket_end% の違反:%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &#A02030%check%%description%%verbose%"
+grim-history-hover-description: " — &f%description%"
+grim-history-detail-group-hover-verbose: " — &7%verbose%"
+# 単一の生違反行（--detailed） — 有効なプレースホルダ:
+#   %prefix% %offset% %check% %description% %vl% %verbose%
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&#A02030%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&#A02030%check%%description%<newline>&8@ %offset% — vl %vl%%verbose%"
+grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
+# %checks_list% の各チェック項目の内部書式 — 有効なプレースホルダ: %check_name% %count%
+grim-history-check-count: "&f%check_name%&7 x&c%count%"
+
+# スキーマ用マーカー — config.yml のヘッダーコメントを参照。
+config-flavor: V2
+config-version: 4

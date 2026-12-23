@@ -1,0 +1,407 @@
+# C-Flare v25 FINAL Punishments (AimAssist v2 + TriggerBot v2 + no-miss + touch-launcher safety) — Hard on Cheats, Fair to Legit / Touch Launcher Players
+# Hard exploits ban decisively; chat/UI floods kick; heuristic checks require repeated evidence.
+
+Punishments:
+  Simulation:
+    remove-violations-after: 300
+    checks:
+      - "Simulation"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
+      - "15:15 [proxy]"
+      - "25:0 cflare tempban %player% 12h Speed/Fly (Simulation) detected (C-Flare)"
+  Timer:
+    remove-violations-after: 300
+    checks:
+      - "Timer"
+      - "TimerLimit"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
+      - "15:15 [proxy]"
+      - "25:0 cflare tempban %player% 12h Timer detected (C-Flare)"
+  GroundSpoof:
+    remove-violations-after: 300
+    checks:
+      - "GroundSpoof"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
+      - "25:0 cflare tempban %player% 12h GroundSpoof detected (C-Flare)"
+  NoFall:
+    remove-violations-after: 300
+    checks:
+      - "NoFall"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
+      - "25:0 cflare tempban %player% 12h NoFall detected (C-Flare)"
+  Knockback:
+    remove-violations-after: 300
+    checks:
+      - "Knockback"
+      - "Explosion"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "12:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+  Post:
+    remove-violations-after: 300
+    checks:
+      - "Post"
+    commands:
+      - "3:3 [alert]"
+      - "1:1 [log]"
+      - "10:10 [webhook]"
+      - "15:0 cflare tempban %player% 12h Post packet exploit (C-Flare)"
+  BadPackets:
+    remove-violations-after: 300
+    checks:
+      - "BadPackets"
+      - "!BadPacketsJ"
+      - "PacketOrder"
+      - "Crash"
+    commands:
+      - "3:3 [alert]"
+      - "1:1 [log]"
+      - "10:10 [webhook]"
+      - "12:0 cflare tempban %player% 1d BadPackets exploit (C-Flare)"
+  Reach:
+    remove-violations-after: 300
+    checks:
+      - "Reach"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "4:0 cflare tempban %player% 1d Reach detected (C-Flare)"
+  Hitboxes:
+    remove-violations-after: 300
+    checks:
+      - "Hitboxes"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "4:0 cflare tempban %player% 1d Hitboxes detected (C-Flare)"
+  Misc:
+    remove-violations-after: 300
+    checks:
+      - "Vehicle"
+      - "NoSlow"
+      - "Sprint"
+      - "MultiActions"
+      - "!MultiActionsC"
+      - "!MultiActionsD"
+      - "Place"
+      - "Baritone"
+      - "Break"
+      - "TransactionOrder"
+      - "Elytra"
+      - "Chat"
+      - "Exploit"
+    commands:
+      - "2:2 [alert]"
+      - "1:1 [log]"
+      - "6:6 [webhook]"
+      - "12:0 cflare tempban %player% 12h Exploiting detected (C-Flare)"
+  Combat:
+    remove-violations-after: 300
+    checks:
+      - "Interact"
+      - "Aim"
+      - "!AimSilent"
+      - "!AimUseItem"
+      - "!AimInvalid"
+      - "!AimAssistLock"
+      - "!AimConsistency"
+      - "FastStab"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+  AimAssistGuard:
+    remove-violations-after: 300
+    checks:
+      - "AimAssistLock"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "3:3 [proxy]"
+      # SHADOW MODE: tempban OFF for testing. To enforce, uncomment the next line.
+      # - "6:0 cflare tempban %player% 1d AimAssist detected (C-Flare)"
+  SilentRotation:
+    remove-violations-after: 600
+    checks:
+      - "BadPacketsJ"
+      - "AimUseItem"
+      - "AimSilent"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "5:0 cflare tempban %player% 1d SilentRotation detected (C-Flare)"
+  Autoclicker:
+    remove-violations-after: 300
+    checks:
+      - "Autoclicker"
+    commands:
+      - "2:2 [alert]"
+      - "1:1 [log]"
+      - "4:4 [webhook]"
+      - "8:0 cflare tempban %player% 12h AutoClicker detected (C-Flare)"
+  Honeypot:
+    remove-violations-after: 600
+    checks:
+      - "Honeypot"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "2:0 cflare tempban %player% 7d Killaura (Honeypot)"
+  InventoryMove:
+    remove-violations-after: 300
+    checks:
+      - "InventoryMove"
+      - "MultiActionsC"
+      - "MultiActionsD"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "3:3 [proxy]"
+      - "6:0 cflare tempban %player% 12h InventoryMove detected (C-Flare)"
+  SilentSwap:
+    remove-violations-after: 600
+    checks:
+      - "SilentSwap"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "6:0 cflare tempban %player% 1d SilentSwap detected (C-Flare)"
+  AuraSwitch:
+    remove-violations-after: 300
+    checks:
+      - "AuraSwitch"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d AuraSwitch detected (C-Flare)"
+  Mace:
+    remove-violations-after: 300
+    checks:
+      - "Mace"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "2:2 [proxy]"
+      - "5:0 cflare tempban %player% 1d AutoMace detected (C-Flare)"
+  VelocityCheck:
+    remove-violations-after: 300
+    checks:
+      - "VelocityCheck"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "10:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+  KeepSprint:
+    remove-violations-after: 300
+    checks:
+      - "KeepSprint"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 12h KeepSprint detected (C-Flare)"
+  AutoTotem:
+    remove-violations-after: 300
+    checks:
+      - "AutoTotem"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d AutoTotem detected (C-Flare)"
+  Criticals:
+    remove-violations-after: 300
+    checks:
+      - "Critical"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "5:0 cflare tempban %player% 1d Criticals detected (C-Flare)"
+  ChestStealer:
+    remove-violations-after: 300
+    checks:
+      - "ChestStealer"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d ChestStealer detected (C-Flare)"
+  AutoArmor:
+    remove-violations-after: 300
+    checks:
+      - "AutoArmor"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d AutoArmor detected (C-Flare)"
+  NoSwing:
+    remove-violations-after: 300
+    checks:
+      - "NoSwing"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d NoSwing (Killaura) detected (C-Flare)"
+  FastPlace:
+    remove-violations-after: 300
+    checks:
+      - "FastPlace"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d FastPlace / Scaffold detected (C-Flare)"
+  Blink:
+    remove-violations-after: 300
+    checks:
+      - "Blink"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "6:0 cflare tempban %player% 1d Blink / FakeLag detected (C-Flare)"
+  InvalidRotation:
+    remove-violations-after: 600
+    checks:
+      - "AimInvalid"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "2:0 cflare tempban %player% 7d Invalid rotation packets (C-Flare)"
+  InvalidPosition:
+    remove-violations-after: 600
+    checks:
+      - "InvalidPosition"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "2:0 cflare tempban %player% 7d Invalid position packets (C-Flare)"
+  InvalidSlot:
+    remove-violations-after: 600
+    checks:
+      - "SlotInvalid"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "1:1 [webhook]"
+      - "1:1 [proxy]"
+      - "2:0 cflare tempban %player% 3d Invalid hotbar slot packets (C-Flare)"
+  PacketGuard:
+    remove-violations-after: 300
+    checks:
+      - "PacketFlood"
+      - "ClickFlood"
+      - "SwingFlood"
+      - "ActionSpam"
+      - "HotbarSpam"
+      - "MessageFlood"
+      - "CreativeFlood"
+      - "CloseFlood"
+    commands:
+      - "2:2 [alert]"
+      - "1:1 [log]"
+      - "5:5 [webhook]"
+      - "12:0 cflare kick %player% &cToo many packets / spam (C-Flare)"
+  CrystalGuard:
+    remove-violations-after: 300
+    checks:
+      - "CrystalAura"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d AutoCrystal detected (C-Flare)"
+  PingSpoofGuard:
+    remove-violations-after: 300
+    checks:
+      - "PingSpoof"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d PingSpoof detected (C-Flare)"
+  BacktrackGuard:
+    remove-violations-after: 300
+    checks:
+      - "Backtrack"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "5:0 cflare tempban %player% 1d Backtrack / FakeLag detected (C-Flare)"
+  TimingGuard:
+    remove-violations-after: 300
+    checks:
+      - "AttackTiming"
+      - "ScaffoldRhythm"
+      - "AimConsistency"
+      - "ClickEntropy"
+      - "SwingOrder"
+      - "ScaffoldSnap"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "4:0 cflare tempban %player% 1d Automated timing / rhythm detected (C-Flare)"
+  BurstGuard:
+    remove-violations-after: 300
+    checks:
+      - "AttackBurst"
+      - "BlockBurst"
+      - "AttackRate"
+      - "UseItemBurst"
+      - "DigBurst"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:3 [webhook]"
+      - "8:0 cflare kick %player% &cSuspicious action burst (C-Flare)"
+      - "14:0 cflare tempban %player% 12h Killaura / Scaffold burst (C-Flare)"
+
+  TriggerBotGuard:
+    remove-violations-after: 300
+    checks:
+      # Also matches TriggerBotA. Keep this the only TriggerBot group (no double ban).
+      - "TriggerBot"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "2:2 [webhook]"
+      - "2:2 [proxy]"
+      # SHADOW MODE: tempban OFF for testing. To enforce, uncomment the next line.
+      # - "4:0 cflare tempban %player% 1d TriggerBot detected (C-Flare)"

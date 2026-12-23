@@ -1,0 +1,12 @@
+-proc:none
+-d
+/tmp/claude-0/-home-claude/06fe09c3-1789-5bdc-a82f-6e625cd59612/scratchpad/o3
+ac/grim/grimac/checks/impl/aim/AimCombat.java
+ac/grim/grimac/checks/impl/aim/AimDuplicateLook.java
+ac/grim/grimac/checks/impl/aim/AimExempt.java
+ac/grim/grimac/checks/impl/aim/AimGCD.java
+ac/grim/grimac/checks/impl/aim/AimLinear.java
+ac/grim/grimac/checks/impl/aim/AimModulo360.java
+ac/grim/grimac/checks/impl/aim/AimRepeat.java
+ac/grim/grimac/checks/impl/aim/AimSmooth.java
+ac/grim/grimac/checks/impl/aim/AimSnap.java

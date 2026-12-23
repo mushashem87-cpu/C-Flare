@@ -1,0 +1,98 @@
+# ===========================================================================
+#  Grim datastore
+# ===========================================================================
+
+# Tüm datastore anahtarları bu üst düzey wrapper altında yer alır; böylece
+# anahtar uzayı doğal olarak ad alanlanmış olur — Configuralize çalışma
+# zamanında her yml'i tek bir global keyspace'e birleştirir, düz bir yerleşim
+# burada config.yml / discord.yml içindeki aynı isimli üst seviye
+# anahtarlarla (`enabled`, `history` vb.) çakışırdı.
+database:
+
+  # Ana anahtar. False yapıldığında ihlal geçmişi ve /grim history tamamen
+  # devre dışı kalır. Canlı AC kontrolleri çalışmaya devam eder; sadece
+  # flag'ler kalıcılaştırılmaz.
+  enabled: true
+
+  # Her kategori farklı bir veri tabanı kullanabilir. none ile kapatabilirsiniz.
+  routing:
+    violation: sqlite
+    session: sqlite
+    player-identity: sqlite
+    setting: sqlite
+    blob: file
+
+  # file, data/blobs/ dizinine yazar. 0 değeri dosya başına boyut sınırını kaldırır.
+  max-blob-bytes: 0
+
+  session:
+    # Yalnızca taşıma sırasında kullanılır — legacy V0 reader'ın join/quit
+    # sinyali olmadığından SessionReconstructor, art arda gelen flag'ler bu
+    # boşluk içine düştüğünde onları aynı oturumda gruplar. Canlı oturumlar
+    # bağlantıyla sınırlanır, bu değerle değil.
+    gap-ms: 600000
+    scope-per-server: true
+    # Bağlı bir oyuncu heartbeat'ının oturum satırını ne sıklıkla upsert
+    # ettiği — last_activity_epoch_ms güncel kalsın diye. Sunucu çökmesi
+    # durumunda görünen oturum süresine üst sınır koyar (düzgün
+    # bağlantı kopuşları her zaman closed_at değerini set eder). Maliyet:
+    # online oyuncu başına aralıkta yaklaşık bir satır UPSERT. 0 devre
+    # dışı bırakır.
+    heartbeat-interval-ms: 30000
+
+  write-path:
+    # queue-capacity pozitif bir 2'nin kuvveti olmalıdır (ring buffer şartı).
+    # Tipik değerler: 4096, 8192, 16384, 32768, 65536.
+    queue-capacity: 16384
+    batch-size: 256
+    flush-interval-ms: 1000
+    warn-rate-ms: 10000
+    shutdown-drain-timeout-ms: 5000
+    # Ring buffer bekleme stratejisi. BLOCKING güvenli varsayılan: aşırı
+    # burst altında küçük bir gecikme karşılığında CPU kullanımını
+    # minimize eden, koşul değişkenine dayalı bekleme. YIELDING veya
+    # BUSY_SPIN'i yalnızca boş çekirdek bütçen varsa ve BLOCKING'e göre
+    # kazançlı olduğunu ölçtüysen seç. Seçenekler: BLOCKING,
+    # TIMEOUT_BLOCKING, SLEEPING, YIELDING, BUSY_SPIN.
+    wait-strategy: BLOCKING
+
+  retention:
+    enabled: false
+    session:
+      enabled: true
+      max-age-days: 90
+    violation:
+      enabled: true
+      max-age-days: 365
+    player-identity:
+      enabled: false
+    setting:
+      enabled: false
+    # Her iki ayar da açıksa eklenti dosyaları dahil tüm dosyalar son değişiklik tarihine göre silinir.
+    blob:
+      enabled: false
+      max-age-days: 30
+
+  migration:
+    source: auto
+    skip: false
+    max-duration-ms: 0        # 0 = zaman aşımı yok
+
+  name-resolution:
+    # Sıra önemli — boş olmayan ilk sonuç kazanır.
+    # local-cache PlayerIdentity kategorisini okur.
+    # offline-mode-uuid UUID.nameUUIDFromBytes türetir (yalnızca offline sunucular).
+    chain: [local-cache, offline-mode-uuid]
+
+  history:
+    entries-per-page: 15
+    group-interval-ms: 30000
+
+  # Yeni oturum kayıtlarına basılan, yalnızca görüntüleme amaçlı etiket.
+  # `/grim history` çıktısının oturum başlık satırında gösterilir. Çalışma
+  # sırasında değiştirmek güvenlidir.
+  server-name: "ChangeMe"
+
+# Şema işaretçileri — bkz. config.yml'deki başlık yorumu.
+config-flavor: V2
+config-version: 2

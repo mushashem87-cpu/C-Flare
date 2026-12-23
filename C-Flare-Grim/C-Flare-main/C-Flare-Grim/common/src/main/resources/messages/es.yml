@@ -1,0 +1,119 @@
+# \u00BB es » (doble >>), ANSI y UTF-8 interpreta esto diferente... puede que incluso veas "?" debido a esto.
+prefix: "&#5C0010\u2726 <gradient:#800000:#E8294A><bold>C-Flare</bold></gradient> &#5C0010\u2726 &8\u00BB"
+
+alerts-enabled: "%prefix% &fAlertas habilitadas"
+alerts-disabled: "%prefix% &fAlertas deshabilitadas"
+verbose-enabled: "%prefix% &fVerbose enabled"
+verbose-disabled: "%prefix% &fVerbose disabled"
+brands-enabled: "%prefix% &fBrands enabled"
+brands-disabled: "%prefix% &fBrands disabled"
+client-brand-format: "%prefix% &f%player% se ha unido usando %brand%"
+console-specify-target: "%prefix% &c¡Debes especificar a alguien siendo la consola!"
+reloading: "%prefix% &7Reloading config..."
+reloaded: "%prefix% &fConfig has been reloaded."
+reload-failed: "%prefix% &cFailed to reload config."
+player-not-found: "%prefix% &c¡El jugador esta excluido o fuera de linea!"
+player-not-this-server: "%prefix% &c¡El jugador no esta en este servidor!"
+sender-not-found: "%prefix% &c¡No puedes usar este comando si estás exento!"
+spectate-return: "<click:run_command:/cflare stopspectating><hover:show_text:\"/cflare stopspectating\">\n%prefix% &fClick aquí para volver a la localización previa\n</hover></click>"
+cannot-spectate-return: "%prefix% &cSolo puedes hacer esto despues de espectar a un jugador"
+cannot-run-on-self: "%prefix% &cNo puedes usar este comando en ti mismo!"
+upload-log: "%prefix% &fSubido el registro de depuración a: %url%"
+upload-log-start: "%prefix% &fSubiendo registros... por favor espera"
+upload-log-not-found: "%prefix% &cNo se pudo encontrar ese registro"
+upload-log-upload-failure: "%prefix% &cAlgo salio mal mientras subíamos ese registro, mira la consola para mas información"
+disconnect:
+    timeout: "<lang:disconnect.timeout>"
+    closed: "<lang:disconnect.closed>"
+    error: "<red>An error occurred whilst processing packets. Please contact the administrators."
+    blacklisted-forge: "<red>Your forge version is blacklisted due to inbuilt reach hacks.<newline><gold>Versions affected: 1.18.2-1.19.3<newline><newline><red>Please see https://github.com/MinecraftForge/MinecraftForge/issues/9309."
+run-as-player: "%prefix% &c¡Este comando solo puede ser utilizado por jugadores!"
+run-as-player-or-console: "%prefix% &c¡Este comando solo puede ser utilizado por jugadores o la consola!"
+webhook-not-enabled: "Discord webhooks are not enabled!"
+webhook-test-message: "test message"
+webhook-test-succeeded: "Discord webhook test succeeded!"
+webhook-test-failed: "Discord webhook test failed!"
+
+# Placeholders validos:
+# %prefix%
+# %player%
+# %check_name%
+# %description%
+# %experimental%
+# %vl% - violaciones
+# %verbose% - información extra de la comprobación como compensaciones. No todas añadirán informacion.
+alerts-format: "%prefix% &f%player% &8\u00BB <hover:show_text:\"&#800000<bold>%check_name%%experimental%</bold> &8\u2022 %severity%<newline>&8Description: &f%description%<newline>&8----------------------<newline>&7Player: &f%player% &8| &7Ping: %ping_colored% &8| &7TPS: %tps_colored%<newline>&7Client: &f%brand_safe% &8(&f%version%&8)<newline>&7World: &f%world% &8@ &f%x% %y% %z% &8| &7Mode: &f%gamemode%<newline>&7Violations: &#A02030%vl% &8[%vl_bar%&8]<newline>&8----------------------<newline>&#A02030Click &7to spectate &f%player%\"><click:run_command:'/cflare spectate %player%'>&#800000<bold>%check_name%%experimental%</bold></click></hover> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
+alerts-format-proxy: "%prefix% &8[&#A02030proxy&8] &f%player% &8\u00BB &#800000<bold>%check_name%%experimental%</bold> &#A02030(x%vl%) &8[%severity%&8] &#A02030%verbose%"
+experimental-symbol: "*"
+
+profile:
+    - "&7======================"
+    - "%prefix% &#A02030Perfil de &f%player%"
+    - "&#A02030Ping: &f%ping%"
+    - "&#A02030Versión: &f%version%"
+    - "&#A02030Marca del cliente: &f%brand%"
+    - "&#A02030Sensibilidad horizontal: &f%h_sensitivity%%"
+    - "&#A02030Sensibilidad vertical: &f%v_sensitivity%%"
+    - "&#A02030FastMath habilitado: &f%fast_math%"
+    - "&7======================"
+
+# === /cflare history ===
+# UI de historial basada en sesiones. Todas las líneas siguientes son plantillas
+# MiniMessage configurables. Los hovers predeterminados viven en etiquetas inline
+# <hover:show_text:'...'> y en las claves de fragmentos de hover de abajo; quita
+# el hover inline para usar el fallback del renderer.
+
+grim-history-load-failure: "%prefix% &c¡El subsistema de historial no se pudo cargar! Revisa la consola del servidor en busca de errores."
+grim-history-disabled: "%prefix% &c¡El subsistema de historial está deshabilitado!"
+grim-history-failed: "%prefix% &cError al cargar el historial: &7%error%"
+grim-history-unknown-player: "%prefix% &cJugador desconocido: &f%player%"
+grim-history-no-sessions: "%prefix% &7Sin historial de sesiones para &f%player%&7."
+grim-history-session-not-found: "%prefix% &cSesión &f%ordinal%&c no encontrada para &f%player%&c."
+
+# Lista de sesiones — placeholders válidos: %prefix% %player% %page% %max_pages%
+grim-history-header: "%prefix% &#A02030Mostrando historial de sesiones de &f%player% &8[&f%page%&7/&f%max_pages%&8]"
+# Línea de resumen de una sesión — placeholders válidos:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %crashed_marker% %session_uuid% %detail_command%
+# %crashed_marker% se expande a grim-history-crashed-marker para sesiones cuya
+# conexión cayó sin cierre limpio (caída del servidor, kill -9, RST de canal
+# que no disparó UserDisconnectEvent). Cadena vacía para sesiones en curso o
+# cerradas correctamente.
+grim-history-session: "<hover:show_text:'&#A02030Sesión &7%session_uuid%<newline>&7Haz clic o ejecuta &e%detail_command%<newline>&7para ver los detalles de la sesión.'>%prefix% &8[&#A02030%grim_version%&8] &8[&#A02030%server_name%&8] &8[&#A02030%client_version%&8] &#A02030Sesión &f%ordinal%&#A02030, duración &f%duration%&#A02030, con &c%violations%&#A02030 violaciones &8[&c%unique_checks%&8]%crashed_marker% &8(&7hace %timeago%&8)</hover>"
+
+# Marcador en línea sustituido en %crashed_marker% para sesiones cuyo
+# closed_at == last_activity (es decir, marcadas por el barrido de cierre del
+# siguiente arranque, no por la ruta de desconexión). Incluye un espacio
+# inicial para que el marcador se lea natural cuando aparece y desaparezca
+# limpiamente cuando está vacío.
+grim-history-crashed-marker: " &8(&ccaída&8)"
+
+# Detalle de sesión — placeholders válidos:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %bucket_size%
+grim-history-detail-header: "%prefix% &#A02030Mostrando detalle de la sesión &f%ordinal% &#A02030de &f%player%&#A02030:"
+grim-history-detail-meta1: "%prefix% &#A02030C-Flare: &f%grim_version%&#A02030, Servidor: &f%server_name%&#A02030, Duración: &f%duration%&#A02030, Fecha: &7hace %timeago%"
+grim-history-detail-meta2: "%prefix% &#A02030Cliente: &f%client_version%&#A02030, Marca: &f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &#A02030Violaciones: &8(%violations% en total, %unique_checks% únicas)"
+grim-history-detail-empty: "%prefix% &7- (ninguna)"
+# Fila agrupada (predeterminado) — placeholders válidos: %prefix% %offset% %checks_list%
+#   %bucket_start% %bucket_end% %bucket_hover_entries%
+#   %checks_list% se construye uniendo entradas grim-history-check-count con ", "
+grim-history-detail-group: "<hover:show_text:'&#A02030Violaciones en &f%bucket_start%–%bucket_end%&#A02030:%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&#A02030%offset%&8)</hover>"
+grim-history-detail-group-hover: "&#A02030Violaciones en &f%bucket_start%–%bucket_end%&#A02030:%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &#A02030%check%%description%%verbose%"
+grim-history-hover-description: " — &f%description%"
+grim-history-detail-group-hover-verbose: " — &7%verbose%"
+# Fila de violación bruta (--detailed) — placeholders válidos:
+#   %prefix% %offset% %check% %description% %vl% %verbose%
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&#A02030%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&#A02030%check%%description%<newline>&8@ %offset% — vl %vl%%verbose%"
+grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
+# Formato interno por check dentro de %checks_list% — placeholders válidos: %check_name% %count%
+grim-history-check-count: "&f%check_name%&7 x&c%count%"
+
+# Marcadores de esquema — ver el comentario de cabecera en config.yml.
+config-flavor: V2
+config-version: 4

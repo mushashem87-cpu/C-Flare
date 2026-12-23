@@ -1,0 +1,46 @@
+name: C-Flare Build
+
+on:
+    workflow_dispatch:
+    push:
+        branches: ['**']
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Set up JDK 25
+              uses: actions/setup-java@v5
+              with:
+                  java-version: '25'
+                  distribution: 'temurin'
+
+            - name: Setup Gradle
+              uses: gradle/actions/setup-gradle@v6
+              with:
+                  cache-read-only: false
+
+            - name: Build Paper/Bukkit jar
+              run: |
+                if [ ! -f gradlew ] && [ -f C-Flare-Grim/gradlew ]; then
+                  cd C-Flare-Grim
+                fi
+                chmod +x gradlew
+                ./gradlew :bukkit:shadowJar --no-daemon --stacktrace
+
+            - name: Upload jar
+              uses: actions/upload-artifact@v4
+              with:
+                  name: C-Flare-jar
+                  path: '**/bukkit/build/libs/*.jar'
+                  if-no-files-found: error
