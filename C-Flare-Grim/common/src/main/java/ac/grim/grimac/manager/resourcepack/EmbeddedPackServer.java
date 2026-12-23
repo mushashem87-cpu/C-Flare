@@ -55,6 +55,8 @@ public final class EmbeddedPackServer {
     private static final String DEFAULT_PROMPT = "\uE100 C-FLARE Maroon Royal Pack (Icons & Sounds)";
 
     private static volatile boolean started = false;
+    private static long nextStartAttemptMs = 0L;
+    private static final long RETRY_MS = 60_000L;
     private static volatile byte[] packBytes = null;
     private static volatile String sha1Hex = "";
     private static volatile HttpServer server = null;
@@ -84,15 +86,16 @@ public final class EmbeddedPackServer {
         }
     }
 
-    public static void sendIfEnabled(@NotNull GrimPlayer player) {
+    public static boolean sendIfEnabled(@NotNull GrimPlayer player) {
         try {
             ConfigManager cfg = GrimAPI.INSTANCE.getConfigManager().getConfig();
-            if (!cfg.getBooleanElse("resource-pack.enabled", true)) return;
+            if (!cfg.getBooleanElse("resource-pack.enabled", true)) return true;
 
-            if (!SENT_SESSIONS.add(player)) return;
-
+            // Resolve/start first: a missing resource or bind failure must remain retryable
+            // for this session rather than being recorded as a successful delivery attempt.
             String url = resolveUrl(cfg);
-            if (url == null || url.isBlank()) return;
+            if (url == null || url.isBlank()) return false;
+            if (!SENT_SESSIONS.add(player)) return true;
 
             String hash = sha1Hex;
             boolean required = cfg.getBooleanElse("resource-pack.required", true);
@@ -103,8 +106,14 @@ public final class EmbeddedPackServer {
             Component prompt = Component.text(promptText);
 
             player.user.sendPacket(new WrapperPlayServerResourcePackSend(PACK_UUID, url, hash, required, prompt));
+            return true;
         } catch (Throwable t) {
-            LogUtil.warn("C-Flare Pack: could not send pack to " + player.getName() + ": " + t.getMessage());
+            synchronized (SENT_SESSIONS) {
+                SENT_SESSIONS.remove(player);
+            }
+            LogUtil.warn("C-Flare Pack: could not send pack to " + player.getName()
+                    + ": " + t.getMessage() + ". Delivery will be retried.");
+            return false;
         }
     }
 
@@ -132,6 +141,8 @@ public final class EmbeddedPackServer {
             return cached;
         }
         try {
+            String best = null;
+            int bestRank = -1;
             Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
             while (ifaces != null && ifaces.hasMoreElements()) {
                 NetworkInterface ni = ifaces.nextElement();
@@ -140,13 +151,19 @@ public final class EmbeddedPackServer {
                 while (addrs.hasMoreElements()) {
                     InetAddress addr = addrs.nextElement();
                     if (addr instanceof Inet4Address && !addr.isLoopbackAddress() && !addr.isLinkLocalAddress()) {
-                        String ip = addr.getHostAddress();
-                        cachedDetectedHost = ip;
-                        LogUtil.info("C-Flare Pack: auto-detected host IPv4 " + ip
-                                + " (set resource-pack.public-host in config.yml to override for public domains).");
-                        return ip;
+                        int rank = rank(ni.getName(), addr.getHostAddress());
+                        if (rank > bestRank) {
+                            bestRank = rank;
+                            best = addr.getHostAddress();
+                        }
                     }
                 }
+            }
+            if (best != null) {
+                cachedDetectedHost = best;
+                LogUtil.info("C-Flare Pack: auto-detected host IPv4 " + best
+                        + " (set resource-pack.public-host in config.yml to override).");
+                return best;
             }
         } catch (Throwable ignored) {
             // fall through to loopback warning
@@ -157,13 +174,25 @@ public final class EmbeddedPackServer {
         return "127.0.0.1";
     }
 
+    /** Higher is better: container / VPN adapters last, home LAN addresses first. */
+    static int rank(String iface, String ip) {
+        String n = iface == null ? "" : iface.toLowerCase(java.util.Locale.ROOT);
+        if (n.startsWith("docker") || n.startsWith("br-") || n.startsWith("veth") || n.startsWith("virbr")
+                || n.startsWith("tun") || n.startsWith("tap") || n.startsWith("wg")) return 0;
+        if (ip.startsWith("192.168.")) return 3;
+        return n.startsWith("wlan") || n.startsWith("eth") || n.startsWith("en") ? 2 : 1;
+    }
+
     private static synchronized void ensureStarted(ConfigManager cfg) {
-        if (started) return;
-        started = true;
+        if (started || System.currentTimeMillis() < nextStartAttemptMs) return;
+        nextStartAttemptMs = System.currentTimeMillis() + RETRY_MS;
         try {
             try (InputStream in = EmbeddedPackServer.class.getResourceAsStream(RESOURCE_PATH)) {
                 if (in == null) {
-                    LogUtil.warn("C-Flare Pack: embedded " + RESOURCE_PATH + " not found in JAR.");
+                    LogUtil.warn("C-Flare Pack: embedded " + RESOURCE_PATH + " not found in JAR. "
+                            + "Add the pack at common/src/main/resources" + RESOURCE_PATH
+                            + " so it is packaged at the JAR root, or configure resource-pack.external-url. "
+                            + "Until then, automatic pack delivery is unavailable; startup will retry in 60s.");
                     return;
                 }
                 packBytes = in.readAllBytes();
@@ -188,17 +217,27 @@ public final class EmbeddedPackServer {
                     os.write(data);
                 }
             });
-            http.setExecutor(Executors.newSingleThreadExecutor(r -> {
+            http.setExecutor(Executors.newFixedThreadPool(4, r -> {
                 Thread t = new Thread(r, "C-Flare-PackHTTP");
                 t.setDaemon(true);
                 return t;
             }));
             http.start();
             server = http;
+            started = true;
+            String advertisedHost = detectReachableIpv4();
             LogUtil.info("C-Flare Pack: serving embedded Maroon Royal Iraq pack on port " + port
-                    + " (" + packBytes.length + " bytes, sha1=" + sha1Hex.substring(0, 10) + "...)");
+                    + " (" + packBytes.length + " bytes, sha1=" + sha1Hex.substring(0, 10) + "...). "
+                    + "LAN URL: http://" + advertisedHost + ":" + port + RESOURCE_PATH
+                    + ". Ensure this TCP port is reachable from players; configure resource-pack.public-host "
+                    + "for remote hosting or resource-pack.external-url for an external HTTPS URL.");
         } catch (Throwable t) {
-            LogUtil.warn("C-Flare Pack: built-in HTTP server failed to start: " + t.getMessage());
+            int port = Math.max(1024, Math.min(65535, cfg.getIntElse("resource-pack.port", 25580)));
+            LogUtil.warn("C-Flare Pack: built-in HTTP server could not bind/start on port " + port + ": "
+                    + t.getClass().getSimpleName() + ": " + t.getMessage()
+                    + ". Check whether the port is already in use and allow inbound TCP " + port
+                    + " through the host firewall/router. Set resource-pack.port to another free port, "
+                    + "or configure resource-pack.external-url. Startup will retry in 60s.");
         }
     }
 }

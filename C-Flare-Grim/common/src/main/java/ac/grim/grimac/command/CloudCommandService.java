@@ -66,6 +66,7 @@ public class CloudCommandService implements CommandService {
         new GrimBan().register(commandManager, commandArguments);
         new GrimDislink().register(commandManager, commandArguments);
         new GrimExempt().register(commandManager, commandArguments);
+        new GrimShield().register(commandManager, commandArguments);
 
         final RequirementPostprocessor<Sender, SenderRequirement>
                 senderRequirementPostprocessor = RequirementPostprocessor.of(

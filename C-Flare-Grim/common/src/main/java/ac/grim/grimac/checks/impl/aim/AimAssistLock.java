@@ -24,8 +24,8 @@ import org.jetbrains.annotations.NotNull;
  *   <li><b>snap-clamp</b>: a flick of 8..60 deg that starts 8+ deg off target and lands within 0.5 deg of the centre
  *       and stays within 0.8 deg on the next tick. 4 of the last 6 flicks, twice in a row.</li>
  *   <li><b>magnet-hold</b>: |error| &lt;= 0.6 deg on 83 % of 36 ticks while the hands keep moving (39 % rotating ticks)
- *       and the target travels 0.4+ blocks. Every hold has to be re-armed by leaving the 3 deg zone, so one parked
- *       crosshair can never count twice. Two holds within ~20 s.</li>
+ *       and the target travels 0.4+ blocks. A second hold needs a fresh window, plus either leaving the 3 deg zone or an 8+ deg bearing
+ *       sweep, so one parked crosshair cannot count twice. Two holds within ~20 s.</li>
  *   <li><b>moving-lock</b>: |error| &lt;= 1.5 deg on 92 % of 24 ticks while the target bearing moves 1+ deg/tick
  *       (a strafing player) and the camera follows on 79 % of the ticks. Two windows within ~20 s.</li>
  *   <li><b>center-seek</b> (smooth / randomised assist): on a target that hardly moves sideways (bearing speed
@@ -64,6 +64,8 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
     private static final int M_NEED_ROT = 11;
     private static final double M_NEED_MOVE = 0.4;
     private static final double M_REARM = 3.0;
+    /** A lock that never leaves the 3 deg zone counts again only if the camera had to follow this far. */
+    private static final double M_SUSTAIN_SWEEP = 8.0;
 
     // moving-lock
     private static final int L_WIN = 20;
@@ -100,6 +102,8 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
     private int mRotSum;
     private double mMoveSum;
     private boolean mArmed = true;
+    private final double[] mBearing = new double[M_WIN];
+    private int mCooldown;
     private double mBuf;
 
     private final boolean[] lHeld = new boolean[L_WIN];
@@ -180,12 +184,17 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
         snapBuf = Math.max(0.0, snapBuf - BUF_DECAY);
 
         // ---- magnet-hold: exact centre held while the hands move and the target travels
+        mBearing[mCursor] = view.lockBearingStep; // same slot pushM fills
         pushM(absE <= M_HOLD, rot, view.targetStep);
+        if (mCooldown > 0) {
+            mCooldown--;
+        }
         if (absE > M_REARM) {
             mArmed = true;
         }
-        if (mCount == M_WIN && mArmed && mHeldSum >= M_NEED_HELD && mRotSum >= M_NEED_ROT && mMoveSum >= M_NEED_MOVE) {
+        if (mCount == M_WIN && mCooldown == 0 && (mArmed || bearingSweep() >= M_SUSTAIN_SWEEP) && mHeldSum >= M_NEED_HELD && mRotSum >= M_NEED_ROT && mMoveSum >= M_NEED_MOVE) {
             mArmed = false;
+            mCooldown = M_WIN; // two pieces of evidence never share ticks
             mBuf += 1.0;
             if (mBuf >= 1.5) {
                 flag("magnet-hold e<=" + M_HOLD + "deg held=" + pct(mHeldSum, M_WIN) + "% rot=" + pct(mRotSum, M_WIN)
@@ -291,6 +300,19 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
         mCursor = (mCursor + 1) % M_WIN;
     }
 
+    /** Range of the cumulative target bearing over the (full) magnet window; jitter cancels out. */
+    private double bearingSweep() {
+        double sum = 0.0;
+        double min = 0.0;
+        double max = 0.0;
+        for (int i = 0; i < M_WIN; i++) {
+            sum += mBearing[(mCursor + i) % M_WIN];
+            min = Math.min(min, sum);
+            max = Math.max(max, sum);
+        }
+        return max - min;
+    }
+
     private void pushL(boolean held, boolean rot, double omega) {
         if (lCount == L_WIN) {
             if (lHeld[lCursor]) lHeldSum--;
@@ -313,6 +335,7 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
         pendingLanding = false;
         mCount = 0;
         mCursor = 0;
+        mCooldown = 0;
         mHeldSum = 0;
         mRotSum = 0;
         mMoveSum = 0.0;

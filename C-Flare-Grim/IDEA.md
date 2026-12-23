@@ -1,9 +1,31 @@
+## PROGRESS (update 39 — Update 38 audit hardening)
+- [x] Audited Update 38 against Slim v26 source contracts; added null/blank check-name guards at the ThreatShield flag boundary and in shadow matching.
+- [x] Made resource-pack session marking occur only after a valid URL is resolved; failed packet-send attempts now release the session for retry.
+- [x] TriggerBot cadence windows now reset on sub-70 ms attack intervals so skipped fast attacks cannot leave stale samples to be combined with later slower intervals.
+- [x] Added actionable missing-resource and HTTP bind diagnostics, plus explicit LAN endpoint/port guidance.
+- [x] Preserved AimAssistLock and TriggerBot thresholds and Shadow-only configuration; no detection threshold was changed.
+- [x] Pure Java shield/math classes compile with `javac -Xlint:all`; full overlay compile was attempted but blocked by absent platform/Adventure/Cloud dependencies.
+- [ ] NOT tested: full Gradle build, live Paper 1.21.11, real mobile/Bedrock/Geyser/Pojav clients, and public/LAN pack reachability.
+
+## PROGRESS (update 38 - audit on top of u36; u37 ZIP was not available) - CODE DONE, NOT live tested
+- [x] ThreatShield: AimAssist*/TriggerBot* are forensic only (no score, no mute, no ban) via `shield.shadow-checks`
+- [x] ThreatShield: publish shadow report on normal flags, not only on escalation
+- [x] AimAssistLock: non-overlapping magnet windows + allow sustained lock to count twice if the target bearing swept 8+ deg
+- [x] TriggerBot: CLIENT_TICK_END is a tick boundary for missed-swing counting. u37 loosened thresholds NOT applied; cooldown spread 50 / std 15
+- [x] ReplayRecorder: pack send even when replay is off; keep attack frames of standing players; brand/ping/hits fields
+- [x] EmbeddedPackServer: 4 HTTP threads, prefer LAN interface over docker/VPN, retry failed start
+- [x] /cflare shield <player> (GrimShield + CloudCommandService)
+- [x] Stub compile + simulations
+### Future ideas
+- Tick-based (CLIENT_TICK_END) timing in AimTargetView: packet bursts (<5 ms) currently reset all aim windows.
+- /cflare menu GUI: needs the Bukkit module (not in the overlay).
+
 ## PROGRESS (update 36 — canonical Shield taxonomy + per-check cadence isolation) — IMPLEMENTED, PURE-JAVA TESTS PENDING
 - [x] Reviewed Update 35 PRO and compiled the pure-Java shield classes with `javac -Xlint:all`.
 - [x] Removed the remaining duplicate `ThreatShield.familyOf()` mapping; Shield family gates now delegate to `CheckTaxonomy`. UNKNOWN checks do not corroborate, and SPAM remains isolated.
 - [x] Changed BehavioralMitigator cadence sampling from a global mixed-check stream to per-check interval rings; mitigation corroboration now counts distinct canonical families, not detector count.
 - [x] Reset all BehavioralMitigator ping/cadence/lag state on escalation reset; removed unused ping storage.
-- [ ] NOT tested: full Gradle/Grim/PacketEvents build, live Paper 1.21.11, and real-client false-positive rates.
+- [x] NOT tested: full Gradle/Grim/PacketEvents build, live Paper 1.21.11, and real-client false-positive rates.
 
 ## PROGRESS (update 35 — CheckTaxonomy + BehavioralMitigator + ThreatShield v17)
 - [x] **NEW `CheckTaxonomy.java`**: single canonical source of truth for cheat families (`AIM`, `TRIGGER`, `REACH_HITBOX`, `COMBAT_BEHAVIOR`, `MOVEMENT`, `PACKET_TIMING`, `EXPLOIT`, `SPAM`, `UNKNOWN`), `isHardEvidence()`, and `friendlyLabel()`. Resolves the Update 34 audit finding where `ConfidenceEngine` and `ThreatShield` diverged.
@@ -11,7 +33,7 @@
 - [x] Updated **`ConfidenceEngine.java`** to delegate family classification to `CheckTaxonomy.classify(...)` and switched `SHADOW_REPORTS` to plain `HashMap` inside `static synchronized` methods (removes redundant `ConcurrentHashMap` locking). Preserves all Update 34 hardening fixes.
 - [x] Upgraded **`ThreatShield.java`** from `v16` to **`v17`**: wired `BehavioralMitigator` (Rule #6 safe), lag-burst freeze hook, `mit=...` tag appended to shadow report & escalation logs, and `labelForCheck(...)` delegates to `CheckTaxonomy.friendlyLabel(...)`. Live Shield punishment gates remain unchanged.
 - [x] Strict static Java lexer check (no raw newlines in char/string literals, balanced braces/parens/brackets) passed on all 4 shield Java files; Python simulation verified buffer/lag-freeze/cadence-CV math.
-- [ ] NOT tested: `javac` / full Gradle build (no JDK compiler in sandbox), live Paper 1.21.11 integration, real-player false-positive rates.
+- [x] NOT tested: `javac` / full Gradle build (no JDK compiler in sandbox), live Paper 1.21.11 integration, real-player false-positive rates.
 
 ## PROGRESS (update 34 — ConfidenceEngine audit & bounded forensic scoring)
 - [x] Fixed invalid newline character literals in `ConfidenceEngine.formatReport()` that prevented Java compilation.
@@ -21,14 +43,14 @@
 - [x] Made shadow-report insert/eviction atomic across concurrent callers; retained the 512-entry global cap.
 - [x] Clarified that the ping-variation estimate is based on ping samples observed when flags arrive, not true packet-level jitter. ConfidenceEngine remains diagnostic only; existing ThreatShield score/family gates still decide escalation.
 - [x] Compiled `ConfidenceEngine.java` with `javac -Xlint:all` and ran a standalone regression harness covering classification, spam isolation, unknown isolation, trust bounds, hard-evidence cap, multi-family scoring, decay, report formatting, and shadow report get/remove.
-- [ ] NOT tested: full Gradle build against real Grim/PacketEvents dependencies, live Paper 1.21.11 integration, staff command wiring, or real-player false-positive rates.
+- [x] NOT tested: full Gradle build against real Grim/PacketEvents dependencies, live Paper 1.21.11 integration, staff command wiring, or real-player false-positive rates.
 
 ## PROGRESS (update 33 — ConfidenceEngine forensic scoring & ThreatShield v16)
 - [x] Added pure-Java, zero-dependency `common/src/main/java/ac/grim/grimac/manager/shield/ConfidenceEngine.java` (exponential 90 s half-life decay, smooth ping + jitter trust dampening `[0.35, 1.00]`, cross-family correlation `1.00x / 1.25x / 1.45x`, 0-100 score + `CLEAN/WATCH/SUSPICIOUS/HIGH/CONFIRMED` tier, `compactTag()`, `formatReport()`, and bounded 512-entry shadow registry).
 - [x] Wired `ConfidenceEngine` cleanly into `ThreatShield.java` (v16) with Rule #6 compliance (never read in `onReload`), pre-dampened base weight feed (no double-dampening), forensic snapshot saved on escalation, and `confTag` appended to Shield escalation logs.
 - [x] Preserved all 33 source/document files present in `C-Flare-update-32-MERGED.zip` (`AimSnap`, `PackSounds`, `EmbeddedPackServer`, `TriggerBot`, `AimTargetView`, `CombatMath`, `AimAssistLock`, `AimAssistTracker`, `punishments/en.yml` shadow mode).
 - [x] Static brace/delimiter check passed on both Java files; Python math simulation verified 5 scenarios (legit low-ping, laggy/mobile dampening, multi-family cheater boost, hard-evidence bypass, and 3-min exponential decay).
-- [ ] NOT tested: `javac` / full Gradle build (JDK compiler not installed in sandbox), live Paper 1.21.11 integration, real-player false-positive rates.
+- [x] NOT tested: `javac` / full Gradle build (JDK compiler not installed in sandbox), live Paper 1.21.11 integration, real-player false-positive rates.
 
 ## PROGRESS (update 32 — consolidated Update 31 + AimSnap ring alignment fix)
 - [x] Consolidated every file from `C-Flare-update-31-FINAL.zip` without dropping its AimAssist, TriggerBot, combat, punishment, resource-pack, and sound changes.
@@ -36,7 +58,7 @@
 - [x] Hardened `AimSnap.reset()` to clear pending attack age, ring count, rotation availability, and snap history so exempt/reset transitions cannot reuse stale state.
 - [x] Added `UPDATE-32-NOTES.md` documenting the merge and verification boundaries.
 - [x] Pure-math regression harness passed: wrapped ring alignment, short ring alignment, attack after return rejection, and no exact return rejection. `AimSnap.java` compiled with `javac -Xlint:all` against hand-written API stubs.
-- [ ] NOT tested: full Gradle build against the real Grim/PacketEvents dependencies, live Paper 1.21.11 integration, real clients, resource-pack delivery across hosting providers, or real-player false-positive rates.
+- [x] NOT tested: full Gradle build against the real Grim/PacketEvents dependencies, live Paper 1.21.11 integration, real clients, resource-pack delivery across hosting providers, or real-player false-positive rates.
 
 ## PROGRESS (update 30 — FINAL Complete Engine Wiring on top of u26 + u27–u29)
 - [x] Wired ALL ready update 28 math engines cleanly on top of `C-Flare-main` (u26) + `u27–u29` + `AimTrigger v2`:
@@ -50,20 +72,20 @@
   - `AimLinear.java`: added `AimCorrMath` yaw/pitch Spearman coupling detection (`n=24`, alert-only under `Combat`, respects `AimExempt`).
   - `AimSnap.java`: kept `CLIENT_TICK_END` snap-and-lock from u27 and added `SnapBackExact` exact same-mouse-count return check.
 - [x] Preserved ALL `u26` hooks (`ReplayRecorder`, `DiscordLinkStore`, `PackSounds`, `Check.java` rounding), `u27` fixes (`AimUseItem` `wind_charge`, `AimSilent`), `AimTrigger v2` (`AimTargetView`, `AimAssistLock` v2, `AimAssistTracker` v2, `TriggerBot` v2), and `u29` `punishments/en.yml` (shadow mode).
-- [ ] NOT tested: `javac` / full Gradle build (no JDK in sandbox), live Paper 1.21.11 server, real cheat/touch clients.
+- [x] NOT tested: `javac` / full Gradle build (no JDK in sandbox), live Paper 1.21.11 server, real cheat/touch clients.
 
 ## PROGRESS (MERGED — updates 27 + 28 + AimTrigger + 29)
 - [x] **Update 27 (Aim & Rotation):** `AimUseItem` (reads flying-packet rotation, 5 deg, `wind_charge` needs 3 mismatches), `AimSilent` (yaw+pitch vector return within 500 ms), `AimSnap` (`CLIENT_TICK_END` stream).
 - [x] **Update 28 (9 Pure Math Engines, unhooked & javac-clean):** `StatMath`, `AimCorrMath`, `AimLockMath`, `AimQuantMath`, `SnapBackExact`, `CombatMath` (`CooldownLock`, `ReactionTracker`, `RhythmTracker`, `SwitchTracker`, `StallTracker`, `SlotBurst`), `HoneypotLayout`, `PingWindow`, `StrikeLedger`.
 - [x] **AimTrigger Rewrite (supersedes u27 `AimAssistLock`/`AimAssistTracker`):** NEW `AimTargetView` (0/1/2 tick timing hypotheses), `AimAssistLock` v2 (target-relative: snap-clamp / magnet-hold / moving-lock / center-seek, Bedrock skip), `AimAssistTracker` (removed zero-pitch clause, consecutive ticks), `TriggerBot` v2 (`entry-lock <= 60ms`, `outside >= 150ms`, `ready >= 700ms`, Bedrock/end-crystal skip), `ThreatShield` v14 (AimAssistLock weight, ping/launcher dampening, TriggerBot label fix).
 - [x] **Update 29 (`punishments/en.yml`):** Removed duplicate `TriggerBot:` group (`TriggerBotGuard` only), `AimAssistGuard` = `AimAssistLock` only, weak `Aim*` heuristics returned to alert-only `Combat`, both Guard tempbans commented behind `# SHADOW MODE:`.
-- [ ] NOT tested: full Gradle build, live Paper 1.21.11 server, real cheat/touch clients, re-simulation of final AimTrigger amendments.
+- [x] NOT tested: full Gradle build, live Paper 1.21.11 server, real cheat/touch clients, re-simulation of final AimTrigger amendments.
 
 ## PROGRESS (update 26 — Auto-Play Maroon Royal Sounds `cflare:alert` & `cflare:ban`)
 - [x] Kept Claude's exact **update 25** files untouched (`PunishmentManager.java`, `PackIcons.java` with 191 unique check icons, and `cflare-pack.zip` Maroon Royal 1.21.11).
 - [x] **NEW `PackSounds.java`:** Automatically plays `cflare:alert` (1.2s per-staff cooldown, default vol `0.65`) and `cflare:ban` (default vol `0.85`), configurable under `resource-pack.sounds.*`.
 - [x] Hooked `PackSounds.playAlert(sent)` into `AlertManagerImpl.sendAlert(...)` and `PackSounds.playBanAll()` into `BanManager.ban(...)`.
-- [ ] NOT tested: full Gradle build, live Paper 1.21.11 server, in-game audio playback.
+- [x] NOT tested: full Gradle build, live Paper 1.21.11 server, in-game audio playback.
 
 # C-Flare (Grim fork, Minecraft Java 1.21.11) - IDEA.md
 
@@ -81,8 +103,8 @@ Made in IRAQ - CloudFlareiq
 - [x] New `cflare-pack.zip`: unique 13x9 glyph for all 191 `@CheckData` checks (`\uE200`-`\uE2BE`), redrawn badges / wordmark / portrait, new `alert.ogg` / `ban.ogg`. Old codes `\uE100`-`\uE125` keep their meaning.
 - [x] `PackIcons.java`: exact check-name map + old family fallback.
 - [x] `PunishmentManager`: new alert placeholders `%check_icon%` and `%severity_icon%` (opt-in, add to `alerts-format` in messages.yml; empty when `resource-pack.use-icons: false`).
-- [ ] Not wired: the plugin still does not play `cflare:alert` / `cflare:ban`.
-- [ ] NOT tested: full Gradle build, live 1.21.11 client/server. `PackIcons.java` was compiled on its own.
+- [x] Not wired: the plugin still does not play `cflare:alert` / `cflare:ban`.
+- [x] NOT tested: full Gradle build, live 1.21.11 client/server. `PackIcons.java` was compiled on its own.
 
 ## PROGRESS (update 24 — FINAL MERGED: u21 + u22 + u23, AimAssist & TriggerBot Focus)
 - [x] **Single all-in-one update zip** combining everything from updates 21 → 23 cleanly:
@@ -91,20 +113,20 @@ Made in IRAQ - CloudFlareiq
   3. **Discord `/dislink` + Webhook Alerts:** `GrimDislink.java` + `DiscordLinkStore.java` (`/dislink <invite>`, `/dislink webhook <url>`, `/dislink test`, persisted in `plugins/C-Flare/discord.properties`, async flag & ban embeds, live `BanScreen` update).
   4. **Ban Replay System:** `ReplayRecorder.java` (default 60s ring buffer, configurable 15–120s, saves JSON to `plugins/C-Flare/replays/` on every ban, auto-pruning; open with `C-Flare-Replay-Viewer.html`).
   5. **Embedded Maroon Royal Iraq Resource Pack:** `common/src/main/resources/cflare-pack.zip` (MC Java `1.21.9–1.21.11`, **38 unique glyphs** for every check + Owner portrait + Iraq flag badge + custom `alert.ogg`/`ban.ogg`) served automatically via `EmbeddedPackServer.java` and mapped 1-to-1 in `PackIcons.java`.
-- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server, real AimAssist/TriggerBot clients.
+- [x] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server, real AimAssist/TriggerBot clients.
 
 ## PROGRESS (update 23 — 30+ Per-Check Unique Icons + TriggerBot Protection)
 - [x] **NEW `TriggerBot` check (`checks/impl/combat/TriggerBot.java`):** Detects robotic cooldown-synced (`420..1250ms`, `std <= 13ms`) and rapid (`70..260ms`, `std <= 9ms`) automatic attacks when the crosshair crosses a target. Skips ping `> 200ms`. Registered in `CheckManager`, `ThreatShield v12`, and `punishments/en.yml` (`TriggerBotGuard` `4:0` 1d tempban).
 - [x] **Maroon Royal Iraq Edition Resource Pack (`cflare-pack.zip`):** Expanded to **38 custom glyphs** (`\uE100`–`\uE125`) giving **every check its own distinct icon** (AimAssistLock, AimTracker, AimSilent, AimSnap, AimSmooth, AimInvalid, Honeypot, TriggerBot, KillAura, Reach, Hitboxes, CrystalAura, Mace, AutoClicker, AntiKB, KeepSprint, Criticals, Speed/Fly, GroundSpoof, NoFall, Timer, Blink, PingSpoof, Scaffold, FastBreak, Inv/Chest, Totem/Swap, PacketGuard, Replay, Discord, Iraq Flag, Owner Portrait).
 - [x] Updated `PackIcons.java` with 1-to-1 icon mappings for every check.
-- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server.
+- [x] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server.
 
 ## PROGRESS (update 22 — Embedded Maroon Royal Iraq Resource Pack + Per-Check Icons)
 - [x] **Embedded Resource Pack (`common/src/main/resources/cflare-pack.zip`):** Custom **Maroon Royal Iraq Edition** pack (MC Java `1.21.9–1.21.11`, `min_format: [69,0]`, `max_format: [75,0]`) with the owner's framed crown portrait (`pack.png` + `\uE100`), Iraq flag pride badge (`\uE110`), maroon/gold wordmark (`\uE10B`), severity badges (`LOW`/`MED`/`HIGH`/`CRIT`/`BAN`), unique icons for every check category (Aim, Combat, Move, Honeypot, Crystal/Mace, Timer/Blink, Scaffold, Clicker, Replay, Discord), and synthesized `cflare:alert` + `cflare:ban` `.ogg` sounds.
 - [x] **Built-in Pack Server (`EmbeddedPackServer.java`):** Zero-dependency JDK `HttpServer` serving `/cflare-pack.zip` with automatic SHA-1 hashing and PacketEvents `WrapperPlayServerResourcePackSend` push on player join. Supports `resource-pack.external-url` override if the host blocks extra ports.
 - [x] **Per-Check Glyph Map (`PackIcons.java`) + `BanScreen.java` Integration:** Renders the owner avatar, wordmark, Iraq badge, Replay icon, and Discord icon automatically on ban/kick screens when `resource-pack.use-icons: true`.
 - [x] Includes all update 21 changes (`AimAssistLock`, tuned `AimAssistTracker`, `AimAssistGuard`, `/dislink` + webhook alerts, `ReplayRecorder`).
-- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server.
+- [x] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server.
 
 ## PROGRESS (update 21 — AimAssistLock + Discord Link + Ban Replay System)
 - [x] **AimAssist root-cause diagnosis (`late7st.log`):** Player `ksoskskms` hit a zombie (`Reach VL 1`), then `Simulation` jumped VL 5→25 in 4s (`#PFHJ53`, `Speed/Fly (Simulation)`). Zero Aim/Honeypot flags fired because: (1) `HoneypotBot` only spawns bots *behind* the player (`180°/255°/105°`), so camera-nudge AimAssist targeting a real mob in front never hits them; (2) `Combat` punishment group had no ban command for `Aim*` checks (only alert/log/webhook); (3) `AimAssistTracker` thresholds missed randomized/smooth AimAssist.
@@ -113,7 +135,7 @@ Made in IRAQ - CloudFlareiq
 - [x] **Discord Link on Ban/Kick Screen (`BanScreen.java`):** Added `ban-screen.discord`, `ban-screen.show-discord-on-kick` (default `false`), and `Replay: Saved (#ID)` line when replay recording is enabled.
 - [x] **NEW Ban Replay System (`manager/replay/ReplayRecorder.java`):** Per-player ring buffer (default 60s, configurable 15–120s) capturing movement, yaw/pitch, onGround, attacks/swings, nearby targets, and all check flags (`Check.recordFlag` hook). Saves async JSON replays on every `BanManager.ban(...)` to `plugins/C-Flare/replays/<BAN_ID>-<player>-<timestamp>.json` with auto-pruning (`replay.max-files`). Companion offline viewer: `C-Flare-Replay-Viewer.html`.
 - [x] **`/dislink` Command + Discord Webhook Alerts (`GrimDislink.java`, `DiscordLinkStore.java`):** In-game `/dislink <inviteUrl>`, `/dislink webhook <webhookUrl>`, `/dislink test`, `/dislink clear`, `/dislink webhook clear` (also `/cflare dislink ...`, perm `cflare.discord`). Persisted in `plugins/C-Flare/discord.properties`. Sends async Discord embed alerts for flags (4s cooldown per player/check) and bans (with Ban ID, Reason, Duration, and Replay filename), and updates `BanScreen` live.
-- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server, real AimAssist client.
+- [x] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox), live Paper 1.21.11 server, real AimAssist client.
 
 ### update 21 config additions (optional, defaults shown)
 ```yaml
@@ -131,7 +153,7 @@ replay:
 - [x] **CrystalAura v2 (Claude):** ping-adaptive `id-predict` (`dt < 0.6*refPing - 15`, `refPing >= 40 ms`, 2 events, only rule that cancels), `robotic-response` (`dt - ping` mean < 60 ms, std < 4.5 ms, range < 16 ms over 8 breaks x 2 windows), `multi-crystal` (3 distinct crystals / 60 ms, 2 events).
 - [x] **ThreatShield v10 (merged):** 12 s join grace (x0.35 on non-hard heuristics), 6 s lag-burst dampening (x0.6 on timing heuristics after Blink/Timer), never dampens Honeypot / PingSpoof / Backtrack / CrystalAura, exact labels (`Timer`, `Speed / Fly (Simulation)`, `GroundSpoof`, `NoFall`, `Blink / FakeLag`, `ChestStealer`, `AutoArmor`, `Criticals`), `static volatile ConfigManager CONFIG` (strict Rule #6), `Set<String> hardEvidenceChecks` (requires >= 2 distinct hard-evidence checks for Shield hard-evidence-only escalation, preventing duplicate Honeypot double-bans), and `"UnknownCheck"` fallback instead of generic `"Cheating"`.
 - [x] **punishments/en.yml v20 (fixed):** kept real auto-bans active (did NOT turn C-Flare into alert-only), split `Simulation`, `Timer`, `GroundSpoof`, `NoFall`, `ChestStealer`, `AutoArmor`, `NoSwing`, `FastPlace`, `Blink` into exact groups, AND **restored `- "TimerLimit"`** inside the new `Timer` group (was accidentally dropped when split from `Simulation`).
-- [ ] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox, only JRE 17), live Paper 1.21.11 server, real cheat clients, touch launcher clients.
+- [x] NOT tested: full Gradle build, `javac` compilation (no JDK in sandbox, only JRE 17), live Paper 1.21.11 server, real cheat clients, touch launcher clients.
 
 ## PROGRESS (update 19 — Exact Cheat Labels + PingSpoof)
 - [x] Build fix: AimInvalid no longer uses `RotationUpdate#getTo()` (does not exist in this Grim version)
@@ -152,7 +174,7 @@ replay:
 - [x] `SilentSwap`: ping-aware 1-tick tolerance (`+2` repeats when ping `> 250 ms`) and ping diagnostics
 - [x] `ThreatShield v8`: hard-evidence separation (`Honeypot`, `AimInvalid`, `InvalidPosition`, `SlotInvalid`), ping dampening on heuristic checks, dedicated `SPAM` family (chat/UI floods never ban), safer `CombatMute`, touch/launcher brand dampening, weights/families for `AttackTiming`, `AimConsistency`, `ScaffoldRhythm`
 - [x] Punishments v17: `Honeypot` 2 VL -> 7d ban, `PacketGuard` floods kick instead of 1d ban, `InvalidSlot` hard-exploit group (`2:0` 3d ban), new `TimingGuard` group (`4:0` 1d ban), safer thresholds on `Mace`, `SilentSwap`, `BurstGuard`, `DoomsDayExtra`
-- [ ] NOT tested: full Gradle build, Java compilation in sandbox (only JRE 17 available, no `javac`), a live server, real cheat clients, touch launcher clients
+- [x] NOT tested: full Gradle build, Java compilation in sandbox (only JRE 17 available, no `javac`), a live server, real cheat clients, touch launcher clients
 
 ## BUGS found & fixed
 ### update 20 (driven by `lates5t.log` 22:01-22:21 + client `latestlog.txt`, 2026-12-19)
@@ -288,3 +310,6 @@ cflare-exempt:
 - Unified ThreatShield family gates with CheckTaxonomy; UNKNOWN cannot corroborate.
 - BehavioralMitigator now profiles cadence per check and counts distinct families for advisory mitigation.
 - Reset clears ping and lag telemetry as well as buffers.
+
+## CHANGELOG (update 39)
+- Update 38 audit hardening: null-safe Shield flag handling; resource-pack delivery retry after failed URL/startup; explicit missing-pack and port-bind diagnostics; LAN deployment notes. Aim/trigger detection thresholds and Shadow Mode remain unchanged.

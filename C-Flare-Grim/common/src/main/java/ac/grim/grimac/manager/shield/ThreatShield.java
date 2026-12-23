@@ -76,6 +76,9 @@ public class ThreatShield extends GrimProcessor {
     private int minFamiliesForBan;
     private double launcherShortcutScale;
     private List<String> ladder;
+    private List<String> shadowChecks;
+    private long lastReportMs;
+    private static final List<String> DEFAULT_SHADOW = List.of("AimAssist", "TriggerBot");
     private static volatile ConfigManager CONFIG;
 
     private double score = 0.0;
@@ -111,11 +114,14 @@ public class ThreatShield extends GrimProcessor {
         launcherShortcutScale = Math.max(0.25, Math.min(1.0, config.getDoubleElse("shield.launcher-shortcut-scale", DEFAULT_LAUNCHER_SCALE)));
         List<String> configured = config.getStringListElse("shield.ladder", new ArrayList<>());
         ladder = (configured == null || configured.isEmpty()) ? DEFAULT_LADDER : configured;
+        shadowChecks = config.getStringListElse("shield.shadow-checks", DEFAULT_SHADOW);
         configLoaded = true;
     }
 
     /** Called by Check for every recorded flag. Runs even on OP/Creative unless explicitly bypassed. */
     public void onFlag(Check check) {
+        // Defensive boundary: a malformed caller must not poison per-player Shield state.
+        if (check == null) return;
         boolean isOn = configLoaded ? enabled : true;
         if (!isOn || player.disableGrim || player.hasPermission("cflare.shield.bypass") || ExemptList.contains(player)) {
             return;
@@ -130,6 +136,7 @@ public class ThreatShield extends GrimProcessor {
         decay(now, effThreshold, effCap);
 
         String name = check.getCheckName();
+        if (name == null || name.isBlank()) return;
         boolean hard = isHardEvidence(name);
         double baseWeight = weightOf(name);
         double weight = baseWeight;
@@ -148,6 +155,15 @@ public class ThreatShield extends GrimProcessor {
                 double scale = launcherShortcutScale > 0.0 ? launcherShortcutScale : DEFAULT_LAUNCHER_SCALE;
                 weight *= scale;
             }
+        }
+
+        // Shadow checks are evidence for staff only: no score, no combat mute, no ban.
+        if (isShadow(name)) {
+            int ping = safePing();
+            confidence.recordFlag(name, baseWeight, false, ping, now);
+            mitigator.recordFlag(name, weight, false, ping, now);
+            publishReport(now);
+            return;
         }
 
         // Only mute attacks on hard/confirmed combat cheats or repeated high-weight flags
@@ -193,6 +209,7 @@ public class ThreatShield extends GrimProcessor {
         mitigator.recordFlag(name, add, hard, pingNow, now);
         perCheck.merge(name, add, Double::sum);
         score += add;
+        publishReport(now);
 
         // Escalate when score hits threshold AND either hard evidence was seen OR enough cheat families agree
         boolean enoughEvidence = hardEvidenceChecks.size() >= 2 || cheatFamilies >= effMinFamilies;
@@ -204,6 +221,7 @@ public class ThreatShield extends GrimProcessor {
             String mitTag = mitigator.compactTag(now);
             String fullReport = confidence.formatReport(player.getName(), now) + "\nMitigation: " + mitTag;
             ConfidenceEngine.putShadowReport(player.getUniqueId(), fullReport);
+            lastReportMs = now + 60_000L; // keep the escalation report readable for a minute
             score = 0.0;
             perCheck.clear();
             familyChecks.clear();
@@ -217,6 +235,22 @@ public class ThreatShield extends GrimProcessor {
             }
             escalate(detectedLabel, enrichedBreakdown);
         }
+    }
+
+    private boolean isShadow(String name) {
+        if (name == null || name.isBlank()) return false;
+        List<String> list = shadowChecks != null ? shadowChecks : DEFAULT_SHADOW;
+        for (String prefix : list) {
+            if (prefix != null && !prefix.isBlank() && name.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    private void publishReport(long now) {
+        if (now - lastReportMs < 1_000L) return;
+        lastReportMs = now;
+        ConfidenceEngine.putShadowReport(player.getUniqueId(),
+                confidence.formatReport(player.getName(), now) + "\nMitigation: " + mitigator.compactTag(now));
     }
 
     private void decay(long now, double effThreshold, double effCap) {

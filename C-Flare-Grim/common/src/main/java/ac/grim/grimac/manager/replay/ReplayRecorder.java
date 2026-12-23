@@ -79,7 +79,9 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
             int targetId
     ) {}
 
-    private record FlagEvent(long t, String check, int vl, String detail) {}
+    private record FlagEvent(long t, String check, int vl, String detail, int ping) {}
+
+    private record Hit(long t, int id, double x, double y, double z) {}
 
     private record TargetSnapshot(int id, String type, double x, double y, double z, long lastSeen) {}
 
@@ -102,6 +104,11 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
     private int pendingAction = 0;
     private int pendingTargetId = -1;
     private boolean registered = false;
+    private boolean packSent = false;
+    private long nextPackAttemptMs = 0L;
+    private final Hit[] hits = new Hit[MAX_FLAGS];
+    private int hitCursor = 0;
+    private int hitCount = 0;
 
     public ReplayRecorder(GrimPlayer player) {
         super(player);
@@ -115,13 +122,19 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
 
     @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
+        // The resource pack does not depend on replay recording
+        long packNow = System.currentTimeMillis();
+        if (!packSent && packNow >= nextPackAttemptMs) {
+            packSent = ac.grim.grimac.manager.resourcepack.EmbeddedPackServer.sendIfEnabled(player);
+            // Avoid retrying on every movement packet while the global HTTP server is in backoff.
+            nextPackAttemptMs = packNow + 60_000L;
+        }
         if (!isEnabled()) return;
 
         if (!registered) {
             registered = true;
             ACTIVE.put(player.getUniqueId(), new WeakReference<>(this));
             pruneStaleRefs();
-            ac.grim.grimac.manager.resourcepack.EmbeddedPackServer.sendIfEnabled(player);
         }
 
         PacketTypeCommon type = event.getPacketType();
@@ -142,6 +155,12 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
         }
         if (type == PacketType.Play.Client.ANIMATION) {
             if (pendingAction == 0) pendingAction = 2;
+            return;
+        }
+
+        // A standing 1.21.2+ player sends no movement packet: flush the attack at the end of the tick
+        if (type == PacketType.Play.Client.CLIENT_TICK_END && player.supportsEndTickPreVia()) {
+            if (pendingAction != 0 && hasPosition) pushFrame(System.currentTimeMillis());
             return;
         }
 
@@ -167,6 +186,10 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
         // Always capture action frames immediately; otherwise sample at ~20 Hz
         if (pendingAction == 0 && now - lastSampleMs < SAMPLE_INTERVAL_MS) return;
 
+        pushFrame(now);
+    }
+
+    private void pushFrame(long now) {
         lastSampleMs = now;
         int act = pendingAction;
         int tid = pendingTargetId;
@@ -198,6 +221,14 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
                 }
                 if (oldestKey != null) targets.remove(oldestKey);
             }
+            synchronized (lock) {
+                hits[hitCursor] = new Hit(System.currentTimeMillis(), entityId,
+                        entity.trackedServerPosition.getPos().getX(),
+                        entity.trackedServerPosition.getPos().getY(),
+                        entity.trackedServerPosition.getPos().getZ());
+                hitCursor = (hitCursor + 1) % MAX_FLAGS;
+                if (hitCount < MAX_FLAGS) hitCount++;
+            }
             targets.put(entityId, new TargetSnapshot(
                     entityId,
                     typeName,
@@ -220,7 +251,8 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
             long now = System.currentTimeMillis();
             String safeDetail = detail == null ? "" : detail;
             synchronized (recorder.lock) {
-                recorder.flags[recorder.flagCursor] = new FlagEvent(now, check.getCheckName(), vl, safeDetail);
+                recorder.flags[recorder.flagCursor] = new FlagEvent(now, check.getCheckName(), vl, safeDetail,
+                        player.getTransactionPing());
                 recorder.flagCursor = (recorder.flagCursor + 1) % MAX_FLAGS;
                 if (recorder.flagCount < MAX_FLAGS) recorder.flagCount++;
             }
@@ -242,7 +274,14 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
         final List<FlagEvent> flagSnap = new ArrayList<>();
         final List<TargetSnapshot> targetSnap = new ArrayList<>(recorder.targets.values());
 
+        final List<Hit> hitSnap = new ArrayList<>();
+        final String brand = recorder.player.getBrand();
+
         synchronized (recorder.lock) {
+            for (int i = 0; i < recorder.hitCount; i++) {
+                Hit h = recorder.hits[Math.floorMod(recorder.hitCursor - recorder.hitCount + i, MAX_FLAGS)];
+                if (h != null && h.t() >= cutoff) hitSnap.add(h);
+            }
             for (int i = 0; i < recorder.frameCount; i++) {
                 int idx = Math.floorMod(recorder.frameCursor - recorder.frameCount + i, MAX_FRAMES);
                 Frame f = recorder.frames[idx];
@@ -257,7 +296,7 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
 
         if (frameSnap.isEmpty() && flagSnap.isEmpty()) return;
 
-        Thread writer = new Thread(() -> writeJson(entry, windowSec, frameSnap, flagSnap, targetSnap),
+        Thread writer = new Thread(() -> writeJson(entry, windowSec, frameSnap, flagSnap, targetSnap, hitSnap, brand),
                 "C-Flare-Replay-" + entry.id());
         writer.setDaemon(true);
         writer.start();
@@ -265,7 +304,7 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
 
     private static void writeJson(BanManager.Entry entry, int windowSec,
                                   List<Frame> frames, List<FlagEvent> flags,
-                                  List<TargetSnapshot> targets) {
+                                  List<TargetSnapshot> targets, List<Hit> hits, String brand) {
         try {
             Path dir = replayDir();
             Files.createDirectories(dir);
@@ -294,6 +333,18 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
             sb.append("  \"frameCount\": ").append(frames.size()).append(",\n");
             sb.append("  \"flagCount\": ").append(flags.size()).append(",\n");
 
+            sb.append("  \"brand\": ").append(q(brand)).append(",\n");
+
+            // [dtMs, targetId, x, y, z] at the moment of each attack / interact
+            sb.append("  \"hits\": [");
+            for (int i = 0; i < hits.size(); i++) {
+                Hit h = hits.get(i);
+                if (i > 0) sb.append(',');
+                sb.append('[').append(Math.max(0L, h.t() - t0)).append(',').append(h.id())
+                        .append(',').append(r3(h.x())).append(',').append(r3(h.y())).append(',').append(r3(h.z())).append(']');
+            }
+            sb.append("],\n");
+
             sb.append("  \"entities\": [\n");
             for (int i = 0; i < targets.size(); i++) {
                 TargetSnapshot e = targets.get(i);
@@ -315,6 +366,7 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
                         .append(",\"check\":").append(q(fl.check()))
                         .append(",\"vl\":").append(fl.vl())
                         .append(",\"detail\":").append(q(fl.detail()))
+                        .append(",\"ping\":").append(fl.ping())
                         .append("}");
                 if (i + 1 < flags.size()) sb.append(',');
                 sb.append('\n');
