@@ -33,9 +33,9 @@ public final class AimTargetView {
     public static final double MIN_DIST = 1.0;
     public static final double MAX_DIST = 6.0;
     /** Hit box half width (0.3) plus a margin: a wider box can only make a crosshair entry look EARLIER (safe side). */
-    private static final double HALF_WIDTH = 0.45;
+    private static final double HALF_WIDTH = 0.35;
     private static final long MIN_GAP_MS = 5L;
-    private static final long MAX_GAP_MS = 140L;
+    private static final long MAX_GAP_MS = 200L;
     private static final int LERP_STEPS = 3;
     private static final int HYP = 3;
     private static final double EMA_KEEP = 0.92;

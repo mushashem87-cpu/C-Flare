@@ -23,12 +23,12 @@ import ac.grim.grimac.utils.anticheat.update.RotationUpdate;
 @CheckData(name = "AimAssistTracker", stableKey = "cflare.aim.smooth_assist",
         description = "Combat rotation shows smooth predictive easing / low-jerk tracking", decay = 0.02)
 public class AimAssistTracker extends Check implements RotationListener {
-    private static final int WINDOW = 14;
-    private static final float MIN_YAW = 1.2f;
+    private static final int WINDOW = 12;
+    private static final float MIN_YAW = 1.0f;
     private static final float MAX_YAW = 25.0f;
-    private static final long ATTACK_WINDOW_MS = 1000L;
-    /** Two consecutive client ticks are ~50 ms apart; a skipped tick (no rotation) shows up as ~100 ms. */
-    private static final long MAX_SAMPLE_GAP_MS = 80L;
+    private static final long ATTACK_WINDOW_MS = 1200L;
+    /** Allows minor mobile/Wi-Fi packet jitter without nuking the entire tracking window. */
+    private static final long MAX_SAMPLE_GAP_MS = 120L;
 
     private final float[] yawWindow = new float[WINDOW];
     private int count = 0;
@@ -82,7 +82,7 @@ public class AimAssistTracker extends Check implements RotationListener {
 
         if (smoothAssist) {
             buffer += 1.0;
-            if (buffer >= 2.0) {
+            if (buffer >= 1.5) {
                 flag("jerk=" + Math.round(jerk * 100.0) / 100.0
                         + " decel=" + Math.round(decel * 100) + "%");
                 buffer = 0.6;

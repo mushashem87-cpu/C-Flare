@@ -45,7 +45,7 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
     private static final int MAX_PING_MS = 200;
     private static final float MAX_STEP_DEG = 90.0f;
     /** Evidence buffers lose 1.0 every ~33 s so two pieces of evidence must be close together. */
-    private static final double BUF_DECAY = 0.0015;
+    private static final double BUF_DECAY = 0.0008;
     private static final float ROT_MIN_DEG = 0.03f;
 
     // snap-clamp
@@ -58,23 +58,23 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
     private static final int SNAP_NEED = 4;
 
     // magnet-hold
-    private static final int M_WIN = 36;
-    private static final double M_HOLD = 0.6;
-    private static final int M_NEED_HELD = 30;
-    private static final int M_NEED_ROT = 14;
+    private static final int M_WIN = 28;
+    private static final double M_HOLD = 0.7;
+    private static final int M_NEED_HELD = 23;
+    private static final int M_NEED_ROT = 11;
     private static final double M_NEED_MOVE = 0.4;
     private static final double M_REARM = 3.0;
 
     // moving-lock
-    private static final int L_WIN = 24;
-    private static final double L_HOLD = 1.5;
-    private static final int L_NEED_HELD = 22;
-    private static final int L_NEED_ROT = 19;
+    private static final int L_WIN = 20;
+    private static final double L_HOLD = 1.6;
+    private static final int L_NEED_HELD = 18;
+    private static final int L_NEED_ROT = 15;
     private static final double L_MIN_OMEGA = 1.0;
 
     // center-seek
-    private static final int C_WIN = 48;
-    private static final int C_NEED = 37;
+    private static final int C_WIN = 36;
+    private static final int C_NEED = 28;
     private static final double C_MIN_ERR = 1.2;
     private static final double C_MAX_ERR = 4.5;
     private static final double C_MAX_OMEGA = 0.35;
@@ -187,7 +187,7 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
         if (mCount == M_WIN && mArmed && mHeldSum >= M_NEED_HELD && mRotSum >= M_NEED_ROT && mMoveSum >= M_NEED_MOVE) {
             mArmed = false;
             mBuf += 1.0;
-            if (mBuf >= 2.0) {
+            if (mBuf >= 1.5) {
                 flag("magnet-hold e<=" + M_HOLD + "deg held=" + pct(mHeldSum, M_WIN) + "% rot=" + pct(mRotSum, M_WIN)
                         + "% moved=" + r1(mMoveSum) + "b dist=" + r1(view.dist));
                 mBuf = 1.0;
@@ -204,7 +204,7 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
                 && lOmegaSum >= L_WIN * L_MIN_OMEGA) {
             lCooldown = L_WIN;
             lBuf += 1.0;
-            if (lBuf >= 2.0) {
+            if (lBuf >= 1.5) {
                 flag("moving-lock e<=" + L_HOLD + "deg held=" + pct(lHeldSum, L_WIN) + "% rot=" + pct(lRotSum, L_WIN)
                         + "% omega=" + r1(lOmegaSum / L_WIN) + "deg/t dist=" + r1(view.dist));
                 lBuf = 1.0;
@@ -226,7 +226,7 @@ public class AimAssistLock extends Check implements PreViaPacketReceiveListener 
                 if (cCount == C_WIN) {
                     if (cToward >= C_NEED) {
                         cBuf += 1.0;
-                        if (cBuf >= 1.5) {
+                        if (cBuf >= 1.2) {
                             flag("center-seek toward=" + pct(cToward, C_WIN) + "% of " + C_WIN + " slow-target ticks "
                                     + C_MIN_ERR + ".." + C_MAX_ERR + "deg off centre dist=" + r1(view.dist));
                             cBuf = 0.5;

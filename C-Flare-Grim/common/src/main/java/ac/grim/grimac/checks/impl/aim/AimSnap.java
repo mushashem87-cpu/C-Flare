@@ -44,7 +44,7 @@ public class AimSnap extends Check implements RotationListener, PacketReceiveLis
     private double lastPitch = 0.0;
     private boolean haveRot = false;
     private int pendingAttackTicks = -1;
-    private int attackSampleIdx = -1;
+    private int pendingAttackAge = 0; // rotation samples appended after the last pre-attack sample
 
     public AimSnap(GrimPlayer player) {
         super(player);
@@ -75,8 +75,8 @@ public class AimSnap extends Check implements RotationListener, PacketReceiveLis
                 || (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY
                 && new WrapperPlayClientInteractEntity(event).getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK)) {
             if (!AimExempt.isExempt(player) && ringCount > 0) {
-                attackSampleIdx = Math.min(ringCount, RING_SIZE) - 1;
                 pendingAttackTicks = SnapBackExact.MAX_HOLD + 1;
+                pendingAttackAge = 0;
             }
             return;
         }
@@ -100,6 +100,7 @@ public class AimSnap extends Check implements RotationListener, PacketReceiveLis
         ringCount++;
 
         if (pendingAttackTicks > 0) {
+            pendingAttackAge++;
             pendingAttackTicks--;
             if (pendingAttackTicks == 0 && ringCount >= 4) {
                 int n = Math.min(ringCount, RING_SIZE);
@@ -110,13 +111,18 @@ public class AimSnap extends Check implements RotationListener, PacketReceiveLis
                     y[i] = yawRing[idx];
                     p[i] = pitchRing[idx];
                 }
-                int shiftedAtk = Math.max(0, Math.min(n - 1, attackSampleIdx - 1));
+                // The attack marker must be mapped into THIS snapshot, not reused from the older ring state.
+                // The last pre-attack sample is pendingAttackAge entries behind the newest sample.
+                int attackIndex = n - 1 - pendingAttackAge;
                 double tol = SnapBackExact.toleranceFor(0.0);
-                int hold = SnapBackExact.find(y, p, n, shiftedAtk, tol);
+                int hold = attackIndex >= 0
+                        ? SnapBackExact.find(y, p, n, attackIndex, tol)
+                        : 0;
                 if (hold > 0) {
                     flag("snapback-exact hold=" + hold + "t tol=" + tol);
                 }
                 pendingAttackTicks = -1;
+                pendingAttackAge = 0;
             }
         }
     }
@@ -155,6 +161,9 @@ public class AimSnap extends Check implements RotationListener, PacketReceiveLis
         quietAfter = 0;
         spike = 0.0f;
         pendingAttackTicks = -1;
+        pendingAttackAge = 0;
         ringCount = 0;
+        haveRot = false;
+        snaps.clear();
     }
 }

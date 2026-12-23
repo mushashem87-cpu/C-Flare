@@ -52,7 +52,7 @@ public class TriggerBot extends Check implements PreViaPacketReceiveListener {
     private static final double COOLDOWN_MAX_STD = 22.0;
     private static final long RAPID_SPREAD_MS = 30L;
     private static final double RAPID_MAX_STD = 9.0;
-    private static final long CADENCE_BREAK_MS = 120L;
+    private static final long CADENCE_BREAK_MS = 180L;
     private static final long RESET_GAP_MS = 3000L;
 
     // entry-lock rule
@@ -60,9 +60,9 @@ public class TriggerBot extends Check implements PreViaPacketReceiveListener {
     private static final long ENTRY_MAX_MS = 400L;
     private static final long INSTANT_MS = 60L;
     /** The crosshair must have entered this long after the previous hit (a sword's cooldown is done by then). */
-    private static final long READY_AT_ENTRY_MS = 700L;
-    private static final int ENTRY_RING = 8;
-    private static final int ENTRY_NEED = 6;
+    private static final long READY_AT_ENTRY_MS = 500L;
+    private static final int ENTRY_RING = 6;
+    private static final int ENTRY_NEED = 5;
     private static final long ENTRY_SPAN_MS = 120_000L;
     private static final double MIN_ENTRY_DIST = 1.5;
     private static final double MAX_ENTRY_DIST = 5.5;
@@ -290,7 +290,7 @@ public class TriggerBot extends Check implements PreViaPacketReceiveListener {
         int misses = missesSince(oldest);
         if (now - oldest <= ENTRY_SPAN_MS && instant >= ENTRY_NEED && misses == 0) {
             entryBuf += 1.0;
-            if (entryBuf >= 2.0) {
+            if (entryBuf >= 1.5) {
                 flag("entry-lock " + instant + "/" + ENTRY_RING + " attacks <=" + INSTANT_MS
                         + "ms after the crosshair entered, misses=0, dist=" + (Math.round(view.dist * 10.0) / 10.0));
                 entryBuf = 0.5;

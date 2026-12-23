@@ -1,3 +1,43 @@
+## PROGRESS (update 36 — canonical Shield taxonomy + per-check cadence isolation) — IMPLEMENTED, PURE-JAVA TESTS PENDING
+- [x] Reviewed Update 35 PRO and compiled the pure-Java shield classes with `javac -Xlint:all`.
+- [x] Removed the remaining duplicate `ThreatShield.familyOf()` mapping; Shield family gates now delegate to `CheckTaxonomy`. UNKNOWN checks do not corroborate, and SPAM remains isolated.
+- [x] Changed BehavioralMitigator cadence sampling from a global mixed-check stream to per-check interval rings; mitigation corroboration now counts distinct canonical families, not detector count.
+- [x] Reset all BehavioralMitigator ping/cadence/lag state on escalation reset; removed unused ping storage.
+- [ ] NOT tested: full Gradle/Grim/PacketEvents build, live Paper 1.21.11, and real-client false-positive rates.
+
+## PROGRESS (update 35 — CheckTaxonomy + BehavioralMitigator + ThreatShield v17)
+- [x] **NEW `CheckTaxonomy.java`**: single canonical source of truth for cheat families (`AIM`, `TRIGGER`, `REACH_HITBOX`, `COMBAT_BEHAVIOR`, `MOVEMENT`, `PACKET_TIMING`, `EXPLOIT`, `SPAM`, `UNKNOWN`), `isHardEvidence()`, and `friendlyLabel()`. Resolves the Update 34 audit finding where `ConfidenceEngine` and `ThreatShield` diverged.
+- [x] **NEW `BehavioralMitigator.java`** (diagnostic/advisory only, zero external deps): combines Vulcan-style fractional per-check buffer/decay (`MAX_TRACKED_BUFFERS = 128`, 45 s half-life), Polar-style graduated mitigation profile (`NONE/OBSERVE/SHADOW_RECORD/SOFT_MITIGATE/HARD_MITIGATE` + `advisoryDamageScale()`), and Grim-style 6 s lag-burst freeze + 16-sample inter-flag cadence CV profiler (`isRoboticCadence()`).
+- [x] Updated **`ConfidenceEngine.java`** to delegate family classification to `CheckTaxonomy.classify(...)` and switched `SHADOW_REPORTS` to plain `HashMap` inside `static synchronized` methods (removes redundant `ConcurrentHashMap` locking). Preserves all Update 34 hardening fixes.
+- [x] Upgraded **`ThreatShield.java`** from `v16` to **`v17`**: wired `BehavioralMitigator` (Rule #6 safe), lag-burst freeze hook, `mit=...` tag appended to shadow report & escalation logs, and `labelForCheck(...)` delegates to `CheckTaxonomy.friendlyLabel(...)`. Live Shield punishment gates remain unchanged.
+- [x] Strict static Java lexer check (no raw newlines in char/string literals, balanced braces/parens/brackets) passed on all 4 shield Java files; Python simulation verified buffer/lag-freeze/cadence-CV math.
+- [ ] NOT tested: `javac` / full Gradle build (no JDK compiler in sandbox), live Paper 1.21.11 integration, real-player false-positive rates.
+
+## PROGRESS (update 34 — ConfidenceEngine audit & bounded forensic scoring)
+- [x] Fixed invalid newline character literals in `ConfidenceEngine.formatReport()` that prevented Java compilation.
+- [x] Hardened evidence input: reject blank check names and non-finite weights; bound per-player tracked check names to 128, evicting the weakest entry and its hard-evidence marker.
+- [x] Prevented repeated flags from one hard-check name from inflating the diagnostic score without limit (per-check evidence is capped); distinct hard checks remain independently visible.
+- [x] Added an `UNKNOWN` family so unclassified/future check names cannot accidentally corroborate each other as packet-timing cheats.
+- [x] Made shadow-report insert/eviction atomic across concurrent callers; retained the 512-entry global cap.
+- [x] Clarified that the ping-variation estimate is based on ping samples observed when flags arrive, not true packet-level jitter. ConfidenceEngine remains diagnostic only; existing ThreatShield score/family gates still decide escalation.
+- [x] Compiled `ConfidenceEngine.java` with `javac -Xlint:all` and ran a standalone regression harness covering classification, spam isolation, unknown isolation, trust bounds, hard-evidence cap, multi-family scoring, decay, report formatting, and shadow report get/remove.
+- [ ] NOT tested: full Gradle build against real Grim/PacketEvents dependencies, live Paper 1.21.11 integration, staff command wiring, or real-player false-positive rates.
+
+## PROGRESS (update 33 — ConfidenceEngine forensic scoring & ThreatShield v16)
+- [x] Added pure-Java, zero-dependency `common/src/main/java/ac/grim/grimac/manager/shield/ConfidenceEngine.java` (exponential 90 s half-life decay, smooth ping + jitter trust dampening `[0.35, 1.00]`, cross-family correlation `1.00x / 1.25x / 1.45x`, 0-100 score + `CLEAN/WATCH/SUSPICIOUS/HIGH/CONFIRMED` tier, `compactTag()`, `formatReport()`, and bounded 512-entry shadow registry).
+- [x] Wired `ConfidenceEngine` cleanly into `ThreatShield.java` (v16) with Rule #6 compliance (never read in `onReload`), pre-dampened base weight feed (no double-dampening), forensic snapshot saved on escalation, and `confTag` appended to Shield escalation logs.
+- [x] Preserved all 33 source/document files present in `C-Flare-update-32-MERGED.zip` (`AimSnap`, `PackSounds`, `EmbeddedPackServer`, `TriggerBot`, `AimTargetView`, `CombatMath`, `AimAssistLock`, `AimAssistTracker`, `punishments/en.yml` shadow mode).
+- [x] Static brace/delimiter check passed on both Java files; Python math simulation verified 5 scenarios (legit low-ping, laggy/mobile dampening, multi-family cheater boost, hard-evidence bypass, and 3-min exponential decay).
+- [ ] NOT tested: `javac` / full Gradle build (JDK compiler not installed in sandbox), live Paper 1.21.11 integration, real-player false-positive rates.
+
+## PROGRESS (update 32 — consolidated Update 31 + AimSnap ring alignment fix)
+- [x] Consolidated every file from `C-Flare-update-31-FINAL.zip` without dropping its AimAssist, TriggerBot, combat, punishment, resource-pack, and sound changes.
+- [x] Merged the independently verified `AimSnap` correction: track the attack's age in rotation samples and map it into the current ring snapshot (`n - 1 - pendingAttackAge`) instead of reusing a stale ring index.
+- [x] Hardened `AimSnap.reset()` to clear pending attack age, ring count, rotation availability, and snap history so exempt/reset transitions cannot reuse stale state.
+- [x] Added `UPDATE-32-NOTES.md` documenting the merge and verification boundaries.
+- [x] Pure-math regression harness passed: wrapped ring alignment, short ring alignment, attack after return rejection, and no exact return rejection. `AimSnap.java` compiled with `javac -Xlint:all` against hand-written API stubs.
+- [ ] NOT tested: full Gradle build against the real Grim/PacketEvents dependencies, live Paper 1.21.11 integration, real clients, resource-pack delivery across hosting providers, or real-player false-positive rates.
+
 ## PROGRESS (update 30 — FINAL Complete Engine Wiring on top of u26 + u27–u29)
 - [x] Wired ALL ready update 28 math engines cleanly on top of `C-Flare-main` (u26) + `u27–u29` + `AimTrigger v2`:
   - `BanManager.java` (preserved `ReplayRecorder`, `DiscordLinkStore`, `PackSounds` hooks): wired `StrikeLedger` (prevents ban downgrade/duplicate within 20s, adds 14-day strike decay with backward-compatible 3-col `strikes.tsv`, adds `hasRecentBan(UUID)`).
@@ -243,3 +283,8 @@ cflare-exempt:
 - AttackRate, MessageFlood, SlotInvalid, UseItemBurst, DigBurst; ThreatShield weights / families
 ### update 12
 - Fix AimInvalid build error; PacketFlood, ClickFlood, InvalidPosition, AttackBurst, BlockBurst, SwingFlood, ActionSpam, HotbarSpam; punishment groups InvalidRotation, InvalidPosition, PacketGuard, BurstGuard
+
+## CHANGELOG — update 36
+- Unified ThreatShield family gates with CheckTaxonomy; UNKNOWN cannot corroborate.
+- BehavioralMitigator now profiles cadence per check and counts distinct families for advisory mitigation.
+- Reset clears ping and lag telemetry as well as buffers.

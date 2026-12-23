@@ -53,10 +53,9 @@ public final class PackSounds {
                 LAST_ALERT_MS.put(id, now);
                 String name = player.getName();
                 if (name == null || name.isBlank()) continue;
-                GrimAPI.INSTANCE.getPlatformServer().dispatchCommand(
-                        console,
-                        "execute at " + name + " run playsound " + ALERT_SOUND + " master " + name + " ~ ~ ~ " + volume + " 1.0"
-                );
+                final String cmd = "execute at " + name + " run playsound " + ALERT_SOUND + " master " + name + " ~ ~ ~ " + volume + " 1.0";
+                GrimAPI.INSTANCE.getScheduler().getGlobalRegionScheduler().run(GrimAPI.INSTANCE.getGrimPlugin(), () ->
+                        GrimAPI.INSTANCE.getPlatformServer().dispatchCommand(console, cmd));
             }
             if (LAST_ALERT_MS.size() > 512) {
                 LAST_ALERT_MS.entrySet().removeIf(e -> now - e.getValue() > 60_000L);
@@ -78,10 +77,9 @@ public final class PackSounds {
                 if (player == null) continue;
                 String name = player.getName();
                 if (name == null || name.isBlank()) continue;
-                GrimAPI.INSTANCE.getPlatformServer().dispatchCommand(
-                        console,
-                        "execute at " + name + " run playsound " + BAN_SOUND + " master " + name + " ~ ~ ~ " + volume + " 1.0"
-                );
+                final String cmd = "execute at " + name + " run playsound " + BAN_SOUND + " master " + name + " ~ ~ ~ " + volume + " 1.0";
+                GrimAPI.INSTANCE.getScheduler().getGlobalRegionScheduler().run(GrimAPI.INSTANCE.getGrimPlugin(), () ->
+                        GrimAPI.INSTANCE.getPlatformServer().dispatchCommand(console, cmd));
             }
         } catch (Throwable ignored) {
             // Audio feedback must never break bans

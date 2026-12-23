@@ -20,8 +20,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * ThreatShield v10 (merged: Claude + ChatGPT + C-Flare): pro-grade risk scoring that hits hard cheats decisively while protecting legit players,
- * high-ping players, and touch/launcher shortcut users from unfair bans.
+ * ThreatShield v18 (C-Flare): weighted risk scoring that requires corroboration while protecting
+ * legitimate players, high-ping connections, and touch/launcher shortcut users from unfair bans.
  * <p>
  * Key improvements in v8:
  * 1) Fixed onReload field-initialiser overwrite bug so shield.* config values always take effect on join.
@@ -37,6 +37,11 @@ import java.util.Set;
  * labels for movement checks (Timer, Speed/Fly, GroundSpoof, NoFall, Blink). Hard evidence, PingSpoof, Backtrack and
  * CrystalAura are never dampened.
  * <p>
+ * v18 (update 36): Added unified CheckTaxonomy (resolving u34 duplicate-mapping critique) and
+ * BehavioralMitigator (Vulcan-style fractional buffer/decay, Polar-style advisory mitigation tiers,
+ * Grim-style lag-burst freeze, and inter-flag cadence CV profiling). Strictly diagnostic/advisory.
+ * v16 (update 33): Adds ConfidenceEngine as a diagnostic forensic layer. It does not independently
+ * authorize bans; the established Shield threshold and family gates remain authoritative.
  * v15 (update 30): Added StrikeLedger duplicate-ban guard (skips escalation if BanManager already issued a recent ban).
  * v14 (update 25): AimAssistLock (target-relative v2) weighs like AimAssistTracker, AimAssist* / TriggerBot get the
  * same ping + launcher dampening as the other input-sensitive heuristics, TriggerBot has its own ban label.
@@ -83,6 +88,10 @@ public class ThreatShield extends GrimProcessor {
     private long lastLagBurstMs = 0L;
     /** Not config-loaded and never read inside onReload, so an initialiser is safe here (Rule #6). */
     private final long createdMs = System.currentTimeMillis();
+    /** Not config-loaded and never read inside onReload, so an initialiser is safe here (Rule #6). */
+    private final ConfidenceEngine confidence = new ConfidenceEngine();
+    /** Not config-loaded and never read inside onReload, so an initialiser is safe here (Rule #6). */
+    private final BehavioralMitigator mitigator = new BehavioralMitigator();
 
     public ThreatShield(GrimPlayer player) {
         super(player);
@@ -122,11 +131,13 @@ public class ThreatShield extends GrimProcessor {
 
         String name = check.getCheckName();
         boolean hard = isHardEvidence(name);
-        double weight = weightOf(name);
+        double baseWeight = weightOf(name);
+        double weight = baseWeight;
 
         // A Blink / Timer style flag marks an unstable connection (never counts as dampening for itself)
         if (isLagBurstFlag(name)) {
             lastLagBurstMs = now;
+            mitigator.markLagBurst(now);
         }
 
         // Dampen timing/heuristic checks on high ping or known touch/launcher brands (never dampen hard evidence)
@@ -148,7 +159,7 @@ public class ThreatShield extends GrimProcessor {
         }
 
         String family = familyOf(name);
-        if (family != null && !"SPAM".equals(family)) {
+        if (family != null && CheckTaxonomy.isCorroborating(CheckTaxonomy.Family.valueOf(family))) {
             Set<String> seen = familyChecks.computeIfAbsent(family, k -> new HashSet<>());
             seen.add(name);
             if (seen.size() >= 2) {
@@ -175,6 +186,11 @@ public class ThreatShield extends GrimProcessor {
         }
         if (add <= 0.0) return;
 
+        // Keep forensic evidence aligned with events accepted by the live Shield score.
+        // ConfidenceEngine applies its own diagnostic network trust to the raw base weight.
+        int pingNow = safePing();
+        confidence.recordFlag(name, baseWeight, hard, pingNow, now);
+        mitigator.recordFlag(name, add, hard, pingNow, now);
         perCheck.merge(name, add, Double::sum);
         score += add;
 
@@ -184,15 +200,22 @@ public class ThreatShield extends GrimProcessor {
             lastActionMs = now;
             String detectedLabel = dominantCheatLabel();
             String breakdown = topBreakdown();
+            String confTag = confidence.compactTag(now);
+            String mitTag = mitigator.compactTag(now);
+            String fullReport = confidence.formatReport(player.getName(), now) + "\nMitigation: " + mitTag;
+            ConfidenceEngine.putShadowReport(player.getUniqueId(), fullReport);
             score = 0.0;
             perCheck.clear();
             familyChecks.clear();
             hardEvidenceChecks.clear();
+            confidence.reset();
+            mitigator.reset();
+            String enrichedBreakdown = breakdown + " | " + confTag + " | " + mitTag;
             if (BanManager.INSTANCE.hasRecentBan(player.getUniqueId())) {
-                LogUtil.info("C-Flare Shield v15 [" + breakdown + "]: skipped duplicate escalation for " + player.getName());
+                LogUtil.info("C-Flare Shield v18 [" + enrichedBreakdown + "]: skipped duplicate escalation for " + player.getName());
                 return;
             }
-            escalate(detectedLabel, breakdown);
+            escalate(detectedLabel, enrichedBreakdown);
         }
     }
 
@@ -225,7 +248,11 @@ public class ThreatShield extends GrimProcessor {
     private int countNonSpamFamilies() {
         int count = 0;
         for (String fam : familyChecks.keySet()) {
-            if (!"SPAM".equals(fam)) count++;
+            try {
+                if (CheckTaxonomy.isCorroborating(CheckTaxonomy.Family.valueOf(fam))) count++;
+            } catch (IllegalArgumentException ignored) {
+                // Unknown legacy/config family labels must never count as independent evidence.
+            }
         }
         return count;
     }
@@ -306,34 +333,10 @@ public class ThreatShield extends GrimProcessor {
         return name.startsWith("AimAssist") || name.startsWith("TriggerBot");
     }
 
+    /** Canonical family key shared with ConfidenceEngine and BehavioralMitigator. */
     private static String familyOf(String name) {
-        if (name.equals("BadPacketsJ") || name.startsWith("AimUseItem") || name.startsWith("AimSilent")) {
-            return "SILENT_ROT";
-        }
-        if (name.startsWith("InventoryMove") || name.startsWith("MultiActionsC") || name.startsWith("MultiActionsD")) {
-            return "INVMOVE";
-        }
-        if (name.startsWith("Mace") || name.startsWith("SilentSwap")) {
-            return "AUTO_MACE";
-        }
-        if (name.startsWith("BlockBurst") || name.startsWith("DigBurst") || name.startsWith("FastPlace") || name.startsWith("ScaffoldRhythm") || name.startsWith("ScaffoldSnap")) {
-            return "BUILD";
-        }
-        if (name.startsWith("MessageFlood") || name.startsWith("CloseFlood")
-                || name.startsWith("CreativeFlood") || name.startsWith("ActionSpam")) {
-            return "SPAM";
-        }
-        if (name.startsWith("PingSpoof") || name.startsWith("PacketFlood") || name.startsWith("ClickFlood")
-                || name.startsWith("HotbarSpam") || name.startsWith("SwingFlood")
-                || name.startsWith("UseItemBurst") || name.startsWith("SlotInvalid") || name.startsWith("InvalidPosition")) {
-            return "PACKET";
-        }
-        if (name.startsWith("Hitboxes") || name.startsWith("Reach") || name.startsWith("Aim")
-                || name.startsWith("Honeypot") || name.startsWith("AuraSwitch")
-                || name.startsWith("AttackBurst") || name.startsWith("AttackRate") || name.startsWith("AttackTiming") || name.startsWith("SwingOrder") || name.startsWith("ClickEntropy") || name.startsWith("CrystalAura") || name.startsWith("Backtrack") || name.startsWith("TriggerBot")) {
-            return "COMBAT";
-        }
-        return null;
+        CheckTaxonomy.Family family = CheckTaxonomy.classify(name);
+        return family == CheckTaxonomy.Family.UNKNOWN ? null : family.name();
     }
 
     /**
@@ -352,7 +355,8 @@ public class ThreatShield extends GrimProcessor {
         // For behavioral checks (Mace/SilentSwap/TriggerBot), require a repeat before muting attacks
         if (weight >= 10.0 && alreadyRecorded >= 8.0) {
             String family = familyOf(name);
-            if ("COMBAT".equals(family) || "AUTO_MACE".equals(family)) {
+            if (CheckTaxonomy.Family.COMBAT_BEHAVIOR.name().equals(family)
+                    || CheckTaxonomy.Family.TRIGGER.name().equals(family)) {
                 return Math.min(6_000L, (long) (weight * 250.0));
             }
         }
@@ -360,8 +364,7 @@ public class ThreatShield extends GrimProcessor {
     }
 
     private static boolean isHardEvidence(String name) {
-        return name.startsWith("Honeypot") || name.startsWith("AimInvalid")
-                || name.startsWith("InvalidPosition") || name.startsWith("SlotInvalid");
+        return CheckTaxonomy.isHardEvidence(name);
     }
 
     private double weightOf(String name) {
@@ -428,36 +431,7 @@ public class ThreatShield extends GrimProcessor {
     }
 
     private static String labelForCheck(String name) {
-        if (name == null) return "UnknownCheck";
-        if (name.startsWith("PingSpoof")) return "PingSpoof";
-        if (name.startsWith("Backtrack")) return "Backtrack / FakeLag";
-        if (name.startsWith("Honeypot")) return "Killaura (Honeypot)";
-        if (name.startsWith("Mace")) return "AutoMace";
-        if (name.startsWith("SilentSwap")) return "SilentSwap";
-        if (name.startsWith("CrystalAura")) return "AutoCrystal";
-        if (name.equals("BadPacketsJ") || name.startsWith("AimSilent") || name.startsWith("AimUseItem")) return "SilentRotation";
-        if (name.startsWith("AntiKB") || name.startsWith("VelocityCheck") || name.startsWith("Knockback")) return "Anti-Knockback";
-        if (name.startsWith("KeepSprint")) return "KeepSprint";
-        if (name.startsWith("TriggerBot")) return "TriggerBot";
-        if (name.startsWith("AttackTiming") || name.startsWith("ClickEntropy") || name.startsWith("AutoClicker")) return "AutoClicker / TriggerBot";
-        if (name.startsWith("SwingOrder") || name.startsWith("NoSwing")) return "Killaura (NoSwing)";
-        if (name.startsWith("Hitboxes")) return "Hitboxes";
-        if (name.startsWith("Reach")) return "Reach";
-        if (name.startsWith("AimAssistLock") || name.startsWith("AimAssistTracker")) return "AimAssist";
-        if (name.startsWith("Aim")) return "AimAssist / Killaura";
-        if (name.startsWith("Scaffold") || name.startsWith("FastPlace") || name.startsWith("BlockBurst")) return "Scaffold / AutoBridge";
-        if (name.contains("Timer")) return "Timer";
-        if (name.startsWith("Simulation")) return "Speed / Fly (Simulation)";
-        if (name.startsWith("GroundSpoof")) return "GroundSpoof";
-        if (name.startsWith("NoFall")) return "NoFall";
-        if (name.startsWith("Blink")) return "Blink / FakeLag";
-        if (name.startsWith("ChestStealer")) return "ChestStealer";
-        if (name.startsWith("AutoArmor")) return "AutoArmor";
-        if (name.startsWith("Critical")) return "Criticals";
-        if (name.startsWith("InventoryMove") || name.startsWith("MultiActions")) return "InventoryMove";
-        if (name.startsWith("AutoTotem")) return "AutoTotem";
-        if (name.startsWith("SlotInvalid") || name.startsWith("InvalidPosition")) return "Invalid Packets";
-        return name;
+        return CheckTaxonomy.friendlyLabel(name);
     }
 
     private void escalate(String detectedLabel, String breakdown) {
@@ -465,7 +439,7 @@ public class ThreatShield extends GrimProcessor {
         String playerName = player.getName();
         int strike = BanManager.INSTANCE.addStrike(player.getUniqueId());
         String step = effLadder.get(Math.min(strike - 1, effLadder.size() - 1)).trim();
-        String reason = detectedLabel + " detected (C-Flare Shield v15, strike " + strike + ")";
+        String reason = detectedLabel + " detected (C-Flare Shield v18, strike " + strike + ")";
 
         String command;
         if (step.equalsIgnoreCase("kick")) {
@@ -479,7 +453,7 @@ public class ThreatShield extends GrimProcessor {
             return;
         }
 
-        LogUtil.info("C-Flare Shield v15 [" + breakdown + "]: " + playerName + " reached threshold -> " + command);
+        LogUtil.info("C-Flare Shield v18 [" + breakdown + "]: " + playerName + " reached threshold -> " + command);
         final String finalCommand = command;
         GrimAPI.INSTANCE.getScheduler().getGlobalRegionScheduler().run(GrimAPI.INSTANCE.getGrimPlugin(), () ->
                 GrimAPI.INSTANCE.getPlatformServer().dispatchCommand(

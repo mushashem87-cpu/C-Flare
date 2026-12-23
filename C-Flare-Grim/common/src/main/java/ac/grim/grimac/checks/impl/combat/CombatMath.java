@@ -23,7 +23,7 @@ public final class CombatMath {
      * 70 % on one offset).
      */
     public static final class CooldownLock {
-        public static final int WINDOW = 24;
+        public static final int WINDOW = 16;
         private final int[] offsets = new int[WINDOW];
         private int count;
         private int lastMode;
@@ -42,7 +42,12 @@ public final class CombatMath {
         public boolean addHit(int dtTicks, int fullTicks, int missSwings) {
             boolean gated = missSwings == 0 && dtTicks >= fullTicks - 1 && dtTicks <= fullTicks + 10;
             if (!gated) {
-                count = 0;
+                if (missSwings == 0 && dtTicks > fullTicks + 10 && dtTicks <= fullTicks + 25) {
+                    // Brief moving/strafe target gap: step back gently instead of wiping the whole window.
+                    count = Math.max(0, count - 2);
+                } else {
+                    count = 0;
+                }
                 return false;
             }
             offsets[count++] = dtTicks - fullTicks;
@@ -61,7 +66,7 @@ public final class CombatMath {
             }
             lastMode = bestIdx - 1;
             lastShare = (double) best / WINDOW;
-            return lastShare >= 0.92;
+            return lastShare >= 0.90;
         }
 
         public int lastMode() {
