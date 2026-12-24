@@ -38,6 +38,15 @@ jobs:
                 chmod +x gradlew
                 ./gradlew :bukkit:shadowJar --no-daemon --stacktrace
 
+            - name: Verify embedded resource pack in JAR
+              run: |
+                  if [ -d C-Flare-Grim/bukkit/build ]; then
+                    JAR=$(find C-Flare-Grim/bukkit/build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+                  else
+                    JAR=$(find bukkit/build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+                  fi
+                  test -n "$JAR"
+                  jar tf "$JAR" | grep -Fx "cflare-pack.zip"
             - name: Upload jar
               uses: actions/upload-artifact@v4
               with:

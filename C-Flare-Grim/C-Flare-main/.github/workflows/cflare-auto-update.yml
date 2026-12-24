@@ -76,6 +76,14 @@ jobs:
           chmod +x gradlew
           ./gradlew :bukkit:shadowJar --no-daemon --stacktrace
 
+      - name: Verify embedded resource pack in JAR
+        if: steps.unzip.outputs.found == '1'
+        working-directory: ${{ steps.unzip.outputs.target_dir }}
+        run: |
+          JAR=$(find bukkit/build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+          test -n "$JAR"
+          jar tf "$JAR" | grep -Fx "cflare-pack.zip"
+
       - name: Upload C-Flare jar
         if: steps.unzip.outputs.found == '1'
         uses: actions/upload-artifact@v4

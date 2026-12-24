@@ -152,6 +152,9 @@ public class PlayerDataManager {
         clearExemptions(user);
 
         UUID uuid = user.getProfile().getUUID();
+        if (uuid != null) {
+            ac.grim.grimac.manager.resourcepack.EmbeddedPackServer.onQuit(uuid);
+        }
 
         // All cleanup paths should call onDisconnect; routing the session-close + toggle
         // eviction here means a stuck PE event (or a JVM-level channel

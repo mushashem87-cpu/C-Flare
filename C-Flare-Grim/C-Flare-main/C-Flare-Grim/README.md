@@ -42,6 +42,12 @@ or `cflare tempban %player% 7d Killaura (%check_name%)`. Bans are stored in `plu
 Bans are enforced at login on Bukkit / Paper / Folia (on Fabric the player is kicked but not blocked from rejoining).
 Optional config keys for the ban screen: `ban-screen.title`, `ban-screen.appeal`, `ban-screen.footer`.
 
+## Synthetic protection diagnostics
+
+Run `/cflare test run` with permission `cflare.test` (console is supported). It checks the embedded resource pack, core detector/shield class presence, AimAssist smooth-vs-jitter math fixtures, TriggerBot cooldown-lock positive/negative fixtures, and confirms AimAssist remains non-punitive. The command writes `plugins/C-Flare/diagnostics/latest.log` (overwritten on each run) and mirrors each result to the server console.
+
+This is an offline synthetic regression harness, not a real Minecraft bot: it does not connect as a player, inject live packets, or validate every check against real gameplay. Use it before live tests, then collect real server logs/replays to validate packet-level behaviour. It never issues bans or kicks.
+
 ## New protection layer
 
 | Check | What it catches | Default action |

@@ -177,11 +177,17 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         button(holder, 20, resource ? Material.LIME_DYE : Material.RED_DYE,
                 resource ? "§aEmbedded pack: FOUND" : "§cEmbedded pack: MISSING",
                 List.of("§7Resource: common/src/main/resources/cflare-pack.zip", "§7Bundled glyphs and alert sounds"), null);
+        String diagnostics = EmbeddedPackServer.diagnosticSummary();
+        List<String> diagnosticLore = new ArrayList<>();
+        diagnosticLore.add("§7Port: §f" + EmbeddedPackServer.configuredPort());
+        for (String part : diagnostics.split("\\|")) {
+            diagnosticLore.add("§7" + part.trim());
+        }
+        diagnosticLore.add("§7HTTP starts automatically at boot (retries on join if needed).");
+        diagnosticLore.add("§7Check firewall/NAT if remote clients cannot download.");
         button(holder, 24, started ? Material.LIME_CONCRETE : Material.YELLOW_CONCRETE,
                 started ? "§aHTTP server: ONLINE" : "§eHTTP server: NOT STARTED",
-                List.of("§7Port: §f" + EmbeddedPackServer.configuredPort(),
-                        "§7The server starts when the first player requests delivery.",
-                        "§7Ensure the configured TCP port is reachable."), null);
+                diagnosticLore, null);
         footer(holder);
         player.openInventory(holder.inventory);
     }

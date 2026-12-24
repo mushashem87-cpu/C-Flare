@@ -63,6 +63,7 @@ public class InitManager {
                 .build();
 
         initializersOnStop = ImmutableList.<StoppableInitable>builder()
+                .add(() -> ac.grim.grimac.manager.resourcepack.EmbeddedPackServer.stopHttpServer())
                 .add(new TerminatePacketEvents())
                 .add(GrimAPI.INSTANCE.getServerStall())
                 .add(GrimAPI.INSTANCE.getDataStoreLifecycle())

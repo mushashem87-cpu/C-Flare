@@ -57,6 +57,24 @@ disable-pong-cancelling: false
 # これにより、API経由でカスタムハンドラーが提供されない限り、"NoOp"（何もしない）ハンドラーの使用が強制されます。
 disable-default-resync-handler: false
 
+# C-Flare embedded resource pack. The server process serves the bundled ZIP itself.
+# This private LAN address is appropriate only while players join from the same LAN;
+# remote players need a reachable public host or resource-pack.external-url (HTTPS).
+resource-pack:
+    enabled: true
+    required: true
+    port: 25580
+    public-host: ""
+    external-url: ""
+    use-icons: true
+    prompt: "C-Flare Resource Pack (Icons & Sounds)"
+    sounds:
+        enabled: true
+        alert-cooldown-ms: 1200
+        alert-volume: 0.65
+        ban-volume: 0.85
+
+
 # 重複した移動パケットをキャンセルしますか？
 # 1.21でこの問題は修正されました。重複パケットの問題は、Mojangが「バケツの同期ズレ」を修正しようとしたことに起因するものでした。 https://bugs.mojang.com/browse/MC-12363
 # この設定は、V1.17-1.20.5クライアントが、V1.8サーバーに接続している際にのみ適用されます。
@@ -256,4 +274,4 @@ max-ping-firework-boost: 1000
 update-permission-ticks: -1
 
 config-flavor: V2
-config-version: 11
+config-version: 12

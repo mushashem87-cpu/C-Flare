@@ -9,6 +9,7 @@ import com.sun.net.httpserver.HttpServer;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Inet4Address;
@@ -24,6 +25,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 
 /**
  * Embedded HTTP server for the C-Flare Maroon Royal Iraq Resource Pack ({@code cflare-pack.zip}).
@@ -60,7 +64,15 @@ public final class EmbeddedPackServer {
     private static volatile byte[] packBytes = null;
     private static volatile String sha1Hex = "";
     private static volatile HttpServer server = null;
+    private static volatile int boundPort = -1;
+    private static volatile int lastAttemptedPort = -1;
     private static volatile String cachedDetectedHost = null;
+    private static volatile ClientPackStatus latestClientStatus;
+    private static final Map<UUID, ClientPackStatus> CLIENT_STATUSES = new ConcurrentHashMap<>();
+    private static volatile ExecutorService httpExecutor;
+
+    private record ClientPackStatus(String playerName, String status, long timestamp) {
+    }
 
     // Keyed by GrimPlayer object identity via WeakHashMap:
     // - each new join creates a new GrimPlayer -> rejoining players ALWAYS receive the pack
@@ -108,6 +120,79 @@ public final class EmbeddedPackServer {
         synchronized (SENT_SESSIONS) {
             SENT_SESSIONS.removeIf(p -> p == null || uuid.equals(p.getUniqueId()));
         }
+        CLIENT_STATUSES.remove(uuid);
+    }
+
+    /** Records a status only when it belongs to this plugin's resource-pack request. */
+    public static void recordClientStatus(@NotNull GrimPlayer player, @NotNull UUID packId, @NotNull String status) {
+        if (!PACK_UUID.equals(packId)) {
+            return; // Another plugin's pack; do not misattribute its response to C-Flare.
+        }
+        UUID playerId = player.getUniqueId();
+        String playerName = player.getName() == null ? "unknown" : player.getName();
+        ClientPackStatus snapshot = new ClientPackStatus(playerName, status, System.currentTimeMillis());
+        CLIENT_STATUSES.put(playerId, snapshot);
+        latestClientStatus = snapshot;
+        // Keep diagnostics bounded even if disconnect callbacks are missed by a platform.
+        if (CLIENT_STATUSES.size() > 512) {
+            CLIENT_STATUSES.entrySet().stream()
+                    .min(java.util.Comparator.comparingLong(entry -> entry.getValue().timestamp()))
+                    .ifPresent(oldest -> CLIENT_STATUSES.remove(oldest.getKey(), oldest.getValue()));
+        }
+        if ("FAILED_DOWNLOAD".equals(status) || "INVALID_URL".equals(status)
+                || "FAILED_RELOAD".equals(status) || "DECLINED".equals(status)) {
+            LogUtil.warn("C-Flare Pack: client " + playerName + " reported " + status
+                    + " for pack " + packId + " (" + diagnosticSummary() + ").");
+        } else {
+            LogUtil.info("C-Flare Pack: client " + playerName + " reported " + status + " for C-Flare pack.");
+        }
+    }
+
+    /** Compatibility overload for internal callers that already validated the pack identity. */
+    public static void recordClientStatus(@NotNull GrimPlayer player, @NotNull String status) {
+        recordClientStatus(player, PACK_UUID, status);
+    }
+
+    /** Compact summary of the most recent C-Flare client pack response. */
+    public static String lastStatusSummary() {
+        ClientPackStatus snapshot = latestClientStatus;
+        if (snapshot == null) return "Last client status: none yet";
+        return "Last client status: " + snapshot.playerName() + " -> " + snapshot.status()
+                + " (" + Math.max(0L, (System.currentTimeMillis() - snapshot.timestamp()) / 1000L) + "s ago)";
+    }
+
+    /** Per-player status summary for diagnostics and support tooling. */
+    public static String statusSummary(@NotNull UUID playerId) {
+        ClientPackStatus snapshot = CLIENT_STATUSES.get(playerId);
+        if (snapshot == null) return "No C-Flare pack response recorded for this player";
+        return snapshot.playerName() + " -> " + snapshot.status();
+    }
+
+    /**
+     * Eagerly loads the pack and binds the embedded HTTP server at plugin startup
+     * when {@code resource-pack.enabled} is true and no {@code external-url} is set.
+     */
+    public static void startEagerlyIfEnabled() {
+        try {
+            ConfigManager cfg = GrimAPI.INSTANCE.getConfigManager().getConfig();
+            if (!cfg.getBooleanElse("resource-pack.enabled", true)) {
+                stopHttpServer();
+                LogUtil.info("C-Flare Pack: disabled by configuration.");
+                return;
+            }
+            if (!loadEmbeddedPack()) return;
+            String external = cfg.getStringElse("resource-pack.external-url", "");
+            if (external != null && !external.isBlank()) {
+                stopHttpServer();
+                LogUtil.info("C-Flare Pack: using external-url (" + external.trim()
+                        + ") with SHA-1 " + sha1Hex.substring(0, 10) + "... (" + packBytes.length + " bytes).");
+                return;
+            }
+            ensureStarted(cfg);
+        } catch (Throwable t) {
+            LogUtil.warn("C-Flare Pack: eager startup skipped: "
+                    + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
     }
 
     public static boolean sendIfEnabled(@NotNull GrimPlayer player) {
@@ -142,6 +227,10 @@ public final class EmbeddedPackServer {
     }
 
     private static String resolveUrl(ConfigManager cfg) {
+        // The SHA-1 sent in the play packet must describe the exact embedded bytes even
+        // when the HTTP payload is hosted externally. Previously external-url bypassed
+        // resource loading and sent an empty hash, which clients may reject or mishandle.
+        if (!loadEmbeddedPack()) return "";
         String external = cfg.getStringElse("resource-pack.external-url", "");
         if (external != null && !external.isBlank()) {
             return external.trim();
@@ -207,32 +296,98 @@ public final class EmbeddedPackServer {
         return n.startsWith("wlan") || n.startsWith("eth") || n.startsWith("en") ? 2 : 1;
     }
 
+    /** Loads the exact classpath resource once and computes its Minecraft pack hash. */
+    private static synchronized boolean loadEmbeddedPack() {
+        if (packBytes != null && sha1Hex != null && !sha1Hex.isBlank()) return true;
+        try (InputStream in = EmbeddedPackServer.class.getResourceAsStream(RESOURCE_PATH)) {
+            if (in == null) {
+                LogUtil.warn("C-Flare Pack: missing classpath resource " + RESOURCE_PATH
+                        + "; expected it at the JAR root (common/src/main/resources/cflare-pack.zip).");
+                return false;
+            }
+            byte[] bytes = in.readAllBytes();
+            if (bytes.length == 0) {
+                LogUtil.warn("C-Flare Pack: embedded resource " + RESOURCE_PATH + " is empty.");
+                return false;
+            }
+            String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(bytes));
+            packBytes = bytes;
+            sha1Hex = hash;
+            return true;
+        } catch (Throwable t) {
+            LogUtil.warn("C-Flare Pack: failed to load/hash " + RESOURCE_PATH + ": "
+                    + t.getClass().getSimpleName() + ": " + t.getMessage());
+            return false;
+        }
+    }
+
+    /** Safe diagnostic snapshot for the in-game pack status page. */
+    public static String diagnosticSummary() {
+        loadEmbeddedPack();
+        String hash = sha1Hex;
+        byte[] bytes = packBytes;
+        String external = "";
+        try {
+            external = GrimAPI.INSTANCE.getConfigManager().getConfig().getStringElse("resource-pack.external-url", "");
+        } catch (Throwable ignored) { }
+        String configuredHost = "";
+        try {
+            configuredHost = GrimAPI.INSTANCE.getConfigManager().getConfig().getStringElse("resource-pack.public-host", "");
+        } catch (Throwable ignored) { }
+        String host = configuredHost == null || configuredHost.isBlank() ? cachedDetectedHost : configuredHost.trim();
+        String url = external != null && !external.isBlank() ? external.trim()
+                : (server != null && bytes != null && host != null && !host.isBlank()
+                ? "http://" + host + ":" + configuredPort() + RESOURCE_PATH : "not resolved yet");
+        return "URL: " + url + " | SHA-1: " + (hash == null || hash.isBlank() ? "unavailable" : hash)
+                + " | Size: " + (bytes == null ? 0 : bytes.length) + " bytes | HTTP: "
+                + (isHttpServerStarted() ? "online" : (external != null && !external.isBlank() ? "external" : "offline"))
+                + " | " + lastStatusSummary();
+    }
+
+    /** Stops the embedded HTTP listener and worker pool during plugin shutdown. */
+    public static synchronized void stopHttpServer() {
+        HttpServer current = server;
+        server = null;
+        started = false;
+        if (current != null) {
+            try { current.stop(0); } catch (Throwable ignored) { }
+        }
+        ExecutorService executor = httpExecutor;
+        httpExecutor = null;
+        if (executor != null) executor.shutdownNow();
+        boundPort = -1;
+        lastAttemptedPort = -1;
+        nextStartAttemptMs = 0L;
+    }
+
     private static synchronized void ensureStarted(ConfigManager cfg) {
-        if (started || System.currentTimeMillis() < nextStartAttemptMs) return;
+        int port = Math.max(1024, Math.min(65535, cfg.getIntElse("resource-pack.port", 25580)));
+        if (started && boundPort == port) return;
+        if (started) stopHttpServer(); // Config reload changed the listener port.
+        if (lastAttemptedPort != port) nextStartAttemptMs = 0L;
+        if (System.currentTimeMillis() < nextStartAttemptMs) return;
+        lastAttemptedPort = port;
         nextStartAttemptMs = System.currentTimeMillis() + RETRY_MS;
         try {
-            try (InputStream in = EmbeddedPackServer.class.getResourceAsStream(RESOURCE_PATH)) {
-                if (in == null) {
-                    LogUtil.warn("C-Flare Pack: embedded " + RESOURCE_PATH + " not found in JAR. "
-                            + "Add the pack at common/src/main/resources" + RESOURCE_PATH
-                            + " so it is packaged at the JAR root, or configure resource-pack.external-url. "
-                            + "Until then, automatic pack delivery is unavailable; startup will retry in 60s.");
-                    return;
-                }
-                packBytes = in.readAllBytes();
-            }
+            if (!loadEmbeddedPack()) return;
 
-            MessageDigest md = MessageDigest.getInstance("SHA-1");
-            sha1Hex = HexFormat.of().formatHex(md.digest(packBytes));
-
-            int port = Math.max(1024, Math.min(65535, cfg.getIntElse("resource-pack.port", 25580)));
-            HttpServer http = HttpServer.create(new InetSocketAddress(port), 0);
+            // Bind explicitly to IPv4 wildcard: the advertised host is an IPv4 address
+            // and some hosts configure Java's wildcard socket as IPv6-only.
+            HttpServer http = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
             http.createContext(RESOURCE_PATH, exchange -> {
                 byte[] data = packBytes;
                 exchange.getResponseHeaders().set("Content-Type", "application/zip");
-                exchange.getResponseHeaders().set("Cache-Control", "no-cache");
-                if ("HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
+                exchange.getResponseHeaders().set("Cache-Control", "no-cache, no-store, must-revalidate");
+                exchange.getResponseHeaders().set("Content-Length", Integer.toString(data.length));
+                String method = exchange.getRequestMethod();
+                if ("HEAD".equalsIgnoreCase(method)) {
                     exchange.sendResponseHeaders(200, -1);
+                    exchange.close();
+                    return;
+                }
+                if (!"GET".equalsIgnoreCase(method)) {
+                    exchange.getResponseHeaders().set("Allow", "GET, HEAD");
+                    exchange.sendResponseHeaders(405, -1);
                     exchange.close();
                     return;
                 }
@@ -241,13 +396,16 @@ public final class EmbeddedPackServer {
                     os.write(data);
                 }
             });
-            http.setExecutor(Executors.newFixedThreadPool(4, r -> {
+            ExecutorService executor = Executors.newFixedThreadPool(4, r -> {
                 Thread t = new Thread(r, "C-Flare-PackHTTP");
                 t.setDaemon(true);
                 return t;
-            }));
+            });
+            http.setExecutor(executor);
             http.start();
+            httpExecutor = executor;
             server = http;
+            boundPort = port;
             started = true;
             String advertisedHost = detectReachableIpv4();
             LogUtil.info("C-Flare Pack: serving embedded Maroon Royal Iraq pack on port " + port
