@@ -58,6 +58,23 @@ disable-default-resync-handler: false
 # C-Flare embedded resource pack. The server process serves the bundled ZIP itself.
 # This private LAN address is appropriate only while players join from the same LAN;
 # remote players need a reachable public host or resource-pack.external-url (HTTPS).
+# Cinematic pre-ban sequence. Visual-only: no world blocks are modified.
+ban-animation:
+    enabled: true
+    # random, portal-rift, lightning-storm, void-rift, meteor-crash, dark-realm, shadow-execution
+    mode: random
+    owner-name: "CloudFlareiq"
+    # Only these scenes are eligible when mode is random.
+    allowed-animations:
+        - portal-rift
+        - lightning-storm
+        - void-rift
+        - meteor-crash
+        - dark-realm
+        - shadow-execution
+    skin-value: "ewogICJ0aW1lc3RhbXAiIDogMTc5ODEzNjQzNTYyMCwKICAicHJvZmlsZUlkIiA6ICIyYTYyNjUyZjFlOTY0YTMyYjE0YWRjYjM1NzEwZjdkOSIsCiAgInByb2ZpbGVOYW1lIiA6ICJvazFlX19fIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzQwZGNiNjMzOWNmMTRiODMxYzVhOTU2YWQ5YTA0MGI4MjQ2MjBiZjljOGFiMTFiZWQ5N2EzOTdmYjlkYzNkOGYiCiAgICB9CiAgfQp9"
+    skin-signature: "kGCEHpCvW3wtG/9kuymvQ1ZCT4zZLXXjvqROWlJKRpEyGDMPnqO7aIRqJucIuvkoepqT5d6UwTn9uD8VzuA+O/n2m25cDay5ki5L/7UMKAN1XMqMw1sIj83kykIMqBKknpy4iak40zmQwpEBdFGchqn93bj7+TP1QyLnGRe9Fnd5QtpdOmEK0kpgu2cvpX9vjSVwU4mhKDe6r3zPT9mPZAuM9zEGGHvBU9awAgG/hzXwax3fmu13L1XbDpHabbTim9+qGck3x3d6GDUgtQgeS1bOAGj/H2Ol0Ci6Z+Vt0SKceI4rz4nyAZ+5aSlZ2IeCFaQ9MX8KSP5Kd/pIvGJPV4kuyI3N0OXU970nOOlebdhqtZnlho9vesfuZYmTfkwFeBjECty8SV2nVb5CAi0+0mCYbZc12ekss5Ks4/dweTloKbRLEP6ZX1emxm6Yyom4d9BMGhqHjaenav2q2lMQByz665H/knwhA7//StOjTk5tEOEX/gn7UIQsmNP3KApzOehicnHI3KvsC9MpSb1Ee4j072VbUcVBschOUxsOkyOYqeUYGwoUtUX5j8ejLRrr2HlwJxpd/ifpfvFpbv6xxmUE+lKmY/kb/rqpE7mqhhF4XH0eJZZZ1vvpiLWa4lhILgXksayZvArlt4OxFjbFAu32Z+N3YFmn4uOfkWs1N4o="
+
 resource-pack:
     enabled: true
     required: true

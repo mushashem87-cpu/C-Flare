@@ -113,7 +113,11 @@ public class GrimBan implements BuildableCommand {
 
         String time = duration == MuteManager.PERMANENT ? "permanently" : "for " + MuteManager.formatDuration(duration);
         send(sender, "%prefix% &fBanned &#A02030" + target.getName() + " &f" + time + ". &7Reason: &f" + reason + " &8(#" + entry.id() + ")");
-        kick(target.getUniqueId(), BanScreen.banned(entry));
+        String screen = BanScreen.banned(entry);
+        ac.grim.grimac.manager.ban.BanAnimationService anim = ac.grim.grimac.manager.ban.BanAnimationService.get();
+        if (anim == null || !anim.playAndKick(target.getUniqueId(), screen, reason, entry.id())) {
+            kick(target.getUniqueId(), screen);
+        }
     }
 
     private void handleKick(@NotNull CommandContext<Sender> context) {

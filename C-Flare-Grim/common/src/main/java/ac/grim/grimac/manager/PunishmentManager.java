@@ -131,8 +131,13 @@ public class PunishmentManager implements ConfigReloadable {
     }
 
     private String replaceAlertPlaceholders(String original, int vl, Check check, String verbose) {
+        boolean useIcons = EmbeddedPackServer.useIcons();
+        String resolvedAlert = alertString;
+        if (useIcons && resolvedAlert != null && !resolvedAlert.contains("%check_icon%")) {
+            resolvedAlert = PackIcons.OWNER + " " + resolvedAlert.replace("%check_name%", "%check_icon% %check_name%").replace("[%severity%]", "%severity_icon% [%severity%]");
+        }
         return MessageUtil.replacePlaceholders(player, original
-                .replace("[alert]", alertString)
+                .replace("[alert]", resolvedAlert)
                 .replace("[proxy]", proxyAlertString)
                 .replace("%check_icon%", EmbeddedPackServer.useIcons() ? PackIcons.forCheck(check.getCheckName()) : "")
                 .replace("%severity_icon%", EmbeddedPackServer.useIcons() ? severityIcon(vl) : "")

@@ -9,6 +9,7 @@ import ac.grim.grimac.checks.impl.autoclicker.AutoClickerA;
 import ac.grim.grimac.checks.impl.autoclicker.AutoClickerB;
 import ac.grim.grimac.checks.impl.autoclicker.ClickTracker;
 import ac.grim.grimac.checks.impl.aim.AimAssistLock;
+import ac.grim.grimac.checks.impl.aim.AimConsistency;
 import ac.grim.grimac.checks.impl.aim.AimAssistTracker;
 import ac.grim.grimac.manager.replay.ReplayRecorder;
 import ac.grim.grimac.checks.impl.aim.AimInvalid;
@@ -247,6 +248,7 @@ public class CheckManager implements BasicReloadable {
                 .put(AimEntropy.class, new AimEntropy(player))
                 .put(AimAssistTracker.class, new AimAssistTracker(player))
                 .put(AimAssistLock.class, new AimAssistLock(player))
+                .put(AimConsistency.class, new AimConsistency(player))
                 .put(ReplayRecorder.class, new ReplayRecorder(player))
                 .put(AimInvalid.class, new AimInvalid(player))
 

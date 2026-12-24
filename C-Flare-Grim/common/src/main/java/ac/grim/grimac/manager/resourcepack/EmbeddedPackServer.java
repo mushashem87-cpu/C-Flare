@@ -143,6 +143,19 @@ public final class EmbeddedPackServer {
                 || "FAILED_RELOAD".equals(status) || "DECLINED".equals(status)) {
             LogUtil.warn("C-Flare Pack: client " + playerName + " reported " + status
                     + " for pack " + packId + " (" + diagnosticSummary() + ").");
+            boolean required = true;
+            try {
+                required = GrimAPI.INSTANCE.getConfigManager().getConfig().getBooleanElse("resource-pack.required", true);
+            } catch (Throwable ignored) {}
+            if (required && player.platformPlayer != null) {
+                String hint = "DECLINED".equals(status)
+                        ? "Please accept the C-Flare Resource Pack to play."
+                        : "Pack download failed (" + status + "). If you use OpSec, allow local resource packs.";
+                String kickScreen = ac.grim.grimac.manager.ban.BanScreen.kicked(hint);
+                GrimAPI.INSTANCE.getScheduler().getEntityScheduler().execute(
+                        player.platformPlayer, GrimAPI.INSTANCE.getGrimPlugin(),
+                        () -> player.platformPlayer.kickPlayer(kickScreen), null, 1);
+            }
         } else {
             LogUtil.info("C-Flare Pack: client " + playerName + " reported " + status + " for C-Flare pack.");
         }
