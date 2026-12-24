@@ -42,6 +42,12 @@ or `cflare tempban %player% 7d Killaura (%check_name%)`. Bans are stored in `plu
 Bans are enforced at login on Bukkit / Paper / Folia (on Fabric the player is kicked but not blocked from rejoining).
 Optional config keys for the ban screen: `ban-screen.title`, `ban-screen.appeal`, `ban-screen.footer`.
 
+## Synthetic protection diagnostics
+
+Run `/cflare test run` with permission `cflare.test` (console is supported). It checks the embedded resource pack, core detector/shield class presence, AimAssist smooth-vs-jitter math fixtures, TriggerBot cooldown-lock positive/negative fixtures, and confirms AimAssist remains non-punitive. The command writes `plugins/C-Flare/diagnostics/latest.log` (overwritten on each run) and mirrors each result to the server console.
+
+This is an offline synthetic regression harness, not a real Minecraft bot: it does not connect as a player, inject live packets, or validate every check against real gameplay. Use it before live tests, then collect real server logs/replays to validate packet-level behaviour. It never issues bans or kicks.
+
 ## New protection layer
 
 | Check | What it catches | Default action |
@@ -91,3 +97,11 @@ Java 25 toolchain, `./gradlew :bukkit:shadowJar` (the GitHub workflow does this)
 
 GPLv3, see `LICENSE`. C-Flare is based on GrimAC by the GrimAC contributors; the original copyright and license
 headers stay in the source.
+
+## C-Flare Update 41 — Nexus in-game menu and Replay Vault
+
+- `/cflare menu` opens the Paper/Bukkit inventory control center (permission `cflare.menu`).
+- `/cflare replay` or `/cflare replay list` browses recent saved replay metadata; `/cflare replay info <filename>` shows a selected file's metadata (permission `cflare.replay`).
+- The menu reuses the bundled `cflare-pack.zip` glyphs and links only to existing permission-checked commands.
+- Folia currently uses the clickable chat fallback instead of the inventory UI until region-safe menu/player snapshots are implemented.
+- See `UPDATE-41-NOTES.md` and `NEXUS-ARCHITECTURE.md` for scope and verification boundaries.

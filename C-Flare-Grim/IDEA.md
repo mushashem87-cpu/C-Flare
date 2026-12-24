@@ -1,3 +1,11 @@
+## PROGRESS (update 41 — Paper control GUI + Replay Vault)
+- [x] Full repository supplied and inspected; confirmed the embedded `common/src/main/resources/cflare-pack.zip` exists (85 KB) and contains the existing Maroon Royal glyphs and alert/ban sounds.
+- [x] Added a Bukkit/Paper inventory control menu behind `cflare.menu`; menu actions route through existing permission-checked C-Flare commands rather than mutating undocumented internals.
+- [x] Added a platform-neutral menu service contract so common command code does not import Bukkit classes; Paper installs the GUI provider, other platforms retain a clickable chat fallback.
+- [x] Added bounded, read-only Replay Vault listing and metadata lookup; filenames are constrained to direct `.json` children and symlinks are excluded.
+- [x] Preserved existing ReplayRecorder capture format and all prior Shield / Shadow Mode thresholds.
+- [ ] NOT tested: Gradle build (wrapper distribution unavailable in this environment), live Paper 1.21.11 inventory events, Folia GUI behavior, external web service deployment, and real-player replay fidelity.
+
 ## PROGRESS (update 39 — Update 38 audit hardening)
 - [x] Audited Update 38 against Slim v26 source contracts; added null/blank check-name guards at the ThreatShield flag boundary and in shadow matching.
 - [x] Made resource-pack session marking occur only after a valid URL is resolved; failed packet-send attempts now release the session for retry.

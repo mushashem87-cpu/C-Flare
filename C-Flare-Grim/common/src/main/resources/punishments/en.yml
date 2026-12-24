@@ -11,7 +11,10 @@ Punishments:
       - "1:1 [log]"
       - "15:15 [webhook]"
       - "15:15 [proxy]"
-      - "25:0 cflare tempban %player% 12h Speed/Fly (Simulation) detected (C-Flare)"
+      # Simulation is the movement prediction safety net. Keep setbacks and staff evidence,
+      # but do not auto-ban on this single heuristic: client physics, server lag, and
+      # unusual abilities can produce isolated offsets (including reported fly_speed flags).
+      # Re-enable punishment only after reviewing per-version/per-platform replay evidence.
   Timer:
     remove-violations-after: 300
     checks:
@@ -91,7 +94,8 @@ Punishments:
       - "1:1 [log]"
       - "1:1 [webhook]"
       - "1:1 [proxy]"
-      - "4:0 cflare tempban %player% 1d Hitboxes detected (C-Flare)"
+      # Hitboxes is a geometry anomaly signal, not standalone proof of KillAura.
+      # Keep alert/log/webhook evidence; do not punish players merely for hitbox changes.
   Misc:
     remove-violations-after: 300
     checks:
@@ -377,7 +381,9 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "2:2 [webhook]"
-      - "4:0 cflare tempban %player% 1d Automated timing / rhythm detected (C-Flare)"
+      # AimConsistency and timing heuristics are advisory: legitimate input devices,
+      # high frame-rate quantization, and mobile/touch aim can resemble automation.
+      # Keep staff telemetry; do not auto-ban from this mixed heuristic group.
   BurstGuard:
     remove-violations-after: 300
     checks:

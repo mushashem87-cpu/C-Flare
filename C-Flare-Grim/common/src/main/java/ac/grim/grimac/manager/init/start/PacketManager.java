@@ -30,6 +30,8 @@ public class PacketManager implements StartableInitable {
         PacketEvents.getAPI().getEventManager().registerListener(new CheckManagerListener());
         PacketEvents.getAPI().getEventManager().registerListener(new PacketPlayerSteer());
         PacketEvents.getAPI().getEventManager().registerListener(new PacketPluginMessage());
+        PacketEvents.getAPI().getEventManager().registerListener(new PacketResourcePackStatus());
+        ac.grim.grimac.manager.resourcepack.EmbeddedPackServer.startEagerlyIfEnabled();
 
         if (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
             PacketEvents.getAPI().getEventManager().registerListener(new PacketServerTags());

@@ -85,6 +85,7 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
 
     private record TargetSnapshot(int id, String type, double x, double y, double z, long lastSeen) {}
 
+
     private final Object lock = new Object();
     private final Frame[] frames = new Frame[MAX_FRAMES];
     private int frameCursor = 0;
@@ -273,9 +274,11 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
         final List<Frame> frameSnap = new ArrayList<>();
         final List<FlagEvent> flagSnap = new ArrayList<>();
         final List<TargetSnapshot> targetSnap = new ArrayList<>(recorder.targets.values());
+        targetSnap.sort(Comparator.comparingInt(TargetSnapshot::id));
 
         final List<Hit> hitSnap = new ArrayList<>();
         final String brand = recorder.player.getBrand();
+        final int pingAtBan = recorder.player.getTransactionPing();
 
         synchronized (recorder.lock) {
             for (int i = 0; i < recorder.hitCount; i++) {
@@ -296,7 +299,7 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
 
         if (frameSnap.isEmpty() && flagSnap.isEmpty()) return;
 
-        Thread writer = new Thread(() -> writeJson(entry, windowSec, frameSnap, flagSnap, targetSnap, hitSnap, brand),
+        Thread writer = new Thread(() -> writeJson(entry, windowSec, frameSnap, flagSnap, targetSnap, hitSnap, brand, pingAtBan),
                 "C-Flare-Replay-" + entry.id());
         writer.setDaemon(true);
         writer.start();
@@ -304,10 +307,15 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
 
     private static void writeJson(BanManager.Entry entry, int windowSec,
                                   List<Frame> frames, List<FlagEvent> flags,
-                                  List<TargetSnapshot> targets, List<Hit> hits, String brand) {
+                                  List<TargetSnapshot> targets, List<Hit> hits, String brand, int pingAtBan) {
         try {
             Path dir = replayDir();
             Files.createDirectories(dir);
+            Path dataRoot = GrimAPI.INSTANCE.getGrimPlugin().getDataFolder().toPath().toRealPath();
+            Path realReplayDir = dir.toRealPath();
+            if (!realReplayDir.startsWith(dataRoot)) {
+                throw new IOException("Replay directory resolves outside the C-Flare data folder");
+            }
 
             String safeName = entry.name().replaceAll("[^a-zA-Z0-9_\\-]", "_");
             String ts = FILE_TS.format(Instant.ofEpochMilli(entry.createdAt()));
@@ -334,6 +342,9 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
             sb.append("  \"flagCount\": ").append(flags.size()).append(",\n");
 
             sb.append("  \"brand\": ").append(q(brand)).append(",\n");
+            sb.append("  \"pingAtBan\": ").append(Math.max(0, pingAtBan)).append(",\n");
+            sb.append("  \"frameSchema\": ").append(q("dtMs,x,y,z,yaw,pitch,onGround,action,targetId")).append(",\n");
+            sb.append("  \"actionLegend\": {\"0\":\"move\",\"1\":\"attack\",\"2\":\"swing\",\"3\":\"interact\"},\n");
 
             // [dtMs, targetId, x, y, z] at the moment of each attack / interact
             sb.append("  \"hits\": [");
@@ -393,12 +404,31 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
             sb.append("  ]\n");
             sb.append("}\n");
 
-            Files.writeString(out, sb.toString(), StandardCharsets.UTF_8);
+            writeAtomically(out, sb.toString());
             LogUtil.info("C-Flare Replay: saved #" + entry.id() + " -> " + dir.getFileName() + "/" + fileName
                     + " (" + frames.size() + " frames, " + flags.size() + " flags)");
             pruneOldFiles(dir, maxFiles());
         } catch (IOException | RuntimeException e) {
             LogUtil.error("C-Flare Replay: failed to save replay for #" + entry.id() + ": " + e.getMessage());
+        }
+    }
+
+    /** Writes a complete replay snapshot before making the final JSON filename visible. */
+    private static void writeAtomically(Path destination, String content) throws IOException {
+        Path directory = destination.getParent();
+        Path temporary = Files.createTempFile(directory, destination.getFileName().toString() + ".", ".tmp");
+        boolean moved = false;
+        try {
+            Files.writeString(temporary, content, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            moved = true;
+        } finally {
+            if (!moved) Files.deleteIfExists(temporary);
         }
     }
 
@@ -427,16 +457,28 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
         ACTIVE.entrySet().removeIf(e -> e.getValue().get() == null);
     }
 
+    /** Returns a bounded, read-only view of recent replay files. */
+    public static List<ReplayLibrary.ReplayFileInfo> listSavedReplays(int limit) {
+        return ReplayLibrary.list(replayDir(), limit);
+    }
+
+    /** Looks up a direct-child replay filename without accepting arbitrary filesystem paths. */
+    public static ReplayLibrary.ReplayFileInfo findSavedReplay(String fileName) {
+        return ReplayLibrary.find(replayDir(), fileName);
+    }
+
     private static Path replayDir() {
         String folder = DEFAULT_FOLDER;
         try {
             ConfigManager cfg = CONFIG != null ? CONFIG : GrimAPI.INSTANCE.getConfigManager().getConfig();
             folder = cfg.getStringElse("replay.folder", DEFAULT_FOLDER);
-            if (folder == null || folder.isBlank() || folder.contains("..")) folder = DEFAULT_FOLDER;
+            if (folder == null || folder.isBlank()) folder = DEFAULT_FOLDER;
         } catch (Throwable ignored) {
             folder = DEFAULT_FOLDER;
         }
-        return GrimAPI.INSTANCE.getGrimPlugin().getDataFolder().toPath().resolve(folder);
+        Path dataFolder = GrimAPI.INSTANCE.getGrimPlugin().getDataFolder().toPath().toAbsolutePath().normalize();
+        Path resolved = dataFolder.resolve(folder).normalize();
+        return resolved.startsWith(dataFolder) ? resolved : dataFolder.resolve(DEFAULT_FOLDER);
     }
 
     private static boolean isEnabled() {

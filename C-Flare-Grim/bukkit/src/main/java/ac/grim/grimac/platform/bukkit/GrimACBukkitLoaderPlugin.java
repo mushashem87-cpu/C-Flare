@@ -7,6 +7,8 @@ import ac.grim.grimac.api.GrimAbstractAPI;
 import ac.grim.grimac.api.event.EventBus;
 import ac.grim.grimac.api.plugin.GrimPlugin;
 import ac.grim.grimac.command.CloudCommandService;
+import ac.grim.grimac.manager.control.ControlMenu;
+import ac.grim.grimac.platform.bukkit.menu.BukkitControlMenu;
 import ac.grim.grimac.internal.platform.bukkit.resolver.BukkitResolverRegistrar;
 import ac.grim.grimac.manager.init.Initable;
 import ac.grim.grimac.manager.init.start.ExemptOnlinePlayersOnReload;
@@ -63,6 +65,7 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
     private final LazyHolder<ItemResetHandler> itemResetHandler = LazyHolder.simple(BukkitItemResetHandler::new);
     private final LazyHolder<CommandService> commandService = LazyHolder.simple(this::createCommandService);
     private final CloudPlatformCommandArguments commandArguments = new BukkitCloudPlatformCommandArguments();
+    private BukkitControlMenu controlMenu;
 
     @Getter private final PlatformPlayerFactory platformPlayerFactory = new BukkitPlatformPlayerFactory();
     @Getter private final PlatformPluginManager pluginManager = new BukkitPlatformPluginManager();
@@ -135,11 +138,15 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
 
     @Override
     public void onEnable() {
+        controlMenu = new BukkitControlMenu();
+        Bukkit.getPluginManager().registerEvents(controlMenu, this);
+        ControlMenu.install(controlMenu);
         GrimAPI.INSTANCE.start();
     }
 
     @Override
     public void onDisable() {
+        ControlMenu.clear(controlMenu);
         GrimAPI.INSTANCE.stop();
     }
 

@@ -56,6 +56,24 @@ disable-pong-cancelling: false
 # Questo forza l'uso di un gestore "NoOp" (Nessuna Operazione) a meno che non ne venga fornito uno personalizzato via API.
 disable-default-resync-handler: false
 
+# C-Flare embedded resource pack. The server process serves the bundled ZIP itself.
+# This private LAN address is appropriate only while players join from the same LAN;
+# remote players need a reachable public host or resource-pack.external-url (HTTPS).
+resource-pack:
+    enabled: true
+    required: true
+    port: 25580
+    public-host: ""
+    external-url: ""
+    use-icons: true
+    prompt: "C-Flare Resource Pack (Icons & Sounds)"
+    sounds:
+        enabled: true
+        alert-cooldown-ms: 1200
+        alert-volume: 0.65
+        ban-volume: 0.85
+
+
 # Il pacchetto di movimento duplicato deve essere annullato?
 # Mojang ha corretto questo problema nella 1.21. Era il loro tentativo di correggere il "bucket desync". https://bugs.mojang.com/browse/MC-12363
 # Questa impostazione si applica solo ai client 1.17-1.20.5 sui server 1.8.
@@ -230,4 +248,4 @@ max-ping-firework-boost: 1000
 update-permission-ticks: -1
 
 config-flavor: V2
-config-version: 11
+config-version: 12

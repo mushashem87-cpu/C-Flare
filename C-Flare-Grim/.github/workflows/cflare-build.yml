@@ -33,9 +33,23 @@ jobs:
             - name: Build Paper/Bukkit jar
               run: ./gradlew :bukkit:shadowJar --no-daemon --stacktrace
 
+            - name: Verify embedded resource pack in JAR
+              id: verify_jar
+              run: |
+                  mapfile -t JARS < <(find bukkit/build/libs -maxdepth 1 -type f -name '*.jar' \
+                    ! -name '*-plain.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort)
+                  if [ "${#JARS[@]}" -ne 1 ]; then
+                    echo "Expected exactly one deployable Shadow JAR, found ${#JARS[@]}:" >&2
+                    printf ' - %s\n' "${JARS[@]}" >&2
+                    exit 1
+                  fi
+                  JAR="${JARS[0]}"
+                  jar tf "$JAR" | grep -Fxq "cflare-pack.zip"
+                  echo "jar_path=$JAR" >> "$GITHUB_OUTPUT"
+                  echo "Verified embedded pack in $JAR"
             - name: Upload jar
               uses: actions/upload-artifact@v4
               with:
                   name: C-Flare-jar
-                  path: bukkit/build/libs/*.jar
+                  path: ${{ steps.verify_jar.outputs.jar_path }}
                   if-no-files-found: error

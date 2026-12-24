@@ -151,6 +151,21 @@ bukkit {
     )
 
     permissions {
+        register("cflare.menu") {
+            description = "Open the C-Flare in-game control center"
+            default = Permission.Default.OP
+        }
+
+        register("cflare.replay") {
+            description = "Browse saved C-Flare forensic replays"
+            default = Permission.Default.OP
+        }
+
+        register("cflare.shield") {
+            description = "View C-Flare Shield forensic reports"
+            default = Permission.Default.OP
+        }
+
         register("cflare.alerts") {
             description = "Receive alerts for violations"
             default = Permission.Default.OP
@@ -299,6 +314,19 @@ tasks {
 
         manifest {
             attributes["paperweight-mappings-namespace"] = "mojang"
+        }
+
+        // Fail the build instead of silently publishing a plugin without its runtime pack.
+        doLast {
+            val output = archiveFile.get().asFile
+            ZipFile(output).use { jar ->
+                check(jar.getEntry("cflare-pack.zip") != null) {
+                    "C-Flare packaging error: cflare-pack.zip is missing from ${output.name} root"
+                }
+                val entry = jar.getEntry("cflare-pack.zip")
+                check(entry.size > 0L) { "C-Flare packaging error: cflare-pack.zip is empty in ${output.name}" }
+                logger.lifecycle("Verified cflare-pack.zip in ${output.name} (${entry.size} bytes)")
+            }
         }
     }
 }

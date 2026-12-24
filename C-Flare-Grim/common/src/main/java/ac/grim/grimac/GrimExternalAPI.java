@@ -197,6 +197,9 @@ public class GrimExternalAPI implements GrimAbstractAPI, ConfigReloadObserver, S
             GrimAPI.INSTANCE.getConfigManager().load(config);
             if (started) GrimAPI.INSTANCE.getConfigManager().start();
             onReload(config);
+            if (started) {
+                ac.grim.grimac.manager.resourcepack.EmbeddedPackServer.startEagerlyIfEnabled();
+            }
             if (started)
                 GrimAPI.INSTANCE.getScheduler().getAsyncScheduler().runNow(GrimAPI.INSTANCE.getGrimPlugin(),
                         () -> Channels.RELOAD.fire(true));
