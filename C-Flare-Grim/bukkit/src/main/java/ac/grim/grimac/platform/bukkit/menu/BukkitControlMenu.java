@@ -1,6 +1,9 @@
 package ac.grim.grimac.platform.bukkit.menu;
 
 import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.checks.impl.inventory.InventoryMoveA;
+import ac.grim.grimac.checks.impl.inventory.InventoryMoveB;
+import ac.grim.grimac.checks.impl.inventory.MenuGraceRegistry;
 import ac.grim.grimac.manager.control.ControlMenuService;
 import ac.grim.grimac.manager.replay.ReplayLibrary;
 import ac.grim.grimac.manager.replay.ReplayRecorder;
@@ -14,6 +17,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -27,12 +32,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * Modern dashboard-style Paper inventory UI using pure Bukkit String API (immune to Adventure relocation).
+ * Cockpit-style Paper control dashboard using resource-pack PackIcons glyphs
+ * and pure Bukkit String API (immune to Adventure relocation).
+ * Grants InventoryMoveA/B grace on open, click, and close to eliminate false bans.
  */
 public final class BukkitControlMenu implements ControlMenuService, Listener {
     private enum Page { HOME, PLAYERS, REPLAYS, PACK }
+
+    private static final long MENU_GRACE_MS = 3000L;
 
     private static final DateTimeFormatter REPLAY_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault());
@@ -52,6 +62,12 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         }
     }
 
+    private static void grantGrace(Player player) {
+        UUID uuid = player.getUniqueId();
+        InventoryMoveA.grantMenuGrace(uuid, MENU_GRACE_MS);
+        InventoryMoveB.grantMenuGrace(uuid, MENU_GRACE_MS);
+    }
+
     @Override
     public boolean open(Sender sender, String section) {
         if (sender == null || !(sender.getNativeSender() instanceof Player player)) return false;
@@ -69,6 +85,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
             player.sendMessage("\u00A7c\u2716 Missing permission: cflare.shield");
             return true;
         }
+        grantGrace(player);
         switch (requested) {
             case "players", "shield" -> openPlayers(player);
             case "replays", "replay" -> openReplays(player);
@@ -84,11 +101,16 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         if (!(top.getHolder() instanceof MenuHolder holder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        grantGrace(player);
         if (event.getClickedInventory() != top) return;
 
         int slot = event.getRawSlot();
-        if (slot == 49 && holder.page != Page.HOME) {
-            openHome(player);
+        if (slot == 49) {
+            if (holder.page == Page.HOME) {
+                player.closeInventory();
+            } else {
+                openHome(player);
+            }
             return;
         }
         String command = holder.commands.get(slot);
@@ -113,73 +135,105 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         player.performCommand(command);
     }
 
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getInventory().getHolder() instanceof MenuHolder)) return;
+        if (event.getPlayer() instanceof Player player) {
+            grantGrace(player);
+        }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        MenuGraceRegistry.clear(event.getPlayer().getUniqueId());
+    }
+
+    private String icon(String glyph) {
+        return EmbeddedPackServer.useIcons() ? glyph + " " : "";
+    }
+
     private void openHome(Player player) {
-        String icon = EmbeddedPackServer.useIcons() ? PackIcons.WORDMARK + " " : "";
-        MenuHolder holder = create(Page.HOME, "\u00A78\u2503 \u00A74\u00A7l" + icon + "C-FLARE NEXUS \u00A78\u2022 \u00A76Dashboard");
-        decorateDashboard(holder.inventory);
+        String title = EmbeddedPackServer.useIcons()
+                ? "\u00A7f" + PackIcons.OWNER + " " + PackIcons.WORDMARK + " \u00A78\u2503 \u00A76COCKPIT"
+                : "\u00A78\u2503 \u00A74\u00A7lC-FLARE NEXUS \u00A78\u2022 \u00A76COCKPIT";
+        MenuHolder holder = create(Page.HOME, title);
+        decorateCockpit(holder.inventory);
 
         boolean packOnline = EmbeddedPackServer.isHttpServerStarted();
+        boolean iconsOn = EmbeddedPackServer.useIcons();
         int online = Bukkit.getOnlinePlayers().size();
         int replays = ReplayRecorder.listSavedReplays(50).size();
+        double[] tps = Bukkit.getTPS();
+        String tpsStr = String.format(Locale.ROOT, "%.1f", Math.min(20.0, tps.length > 0 ? tps[0] : 20.0));
 
-        // Hero status card
+        // Top telemetry cockpit bar
+        button(holder, 2, Material.REDSTONE_TORCH,
+                "\u00A7f" + icon(PackIcons.IRAQ) + "\u00A76\u00A7lREGION & TPS",
+                List.of("\u00A77Server TPS: \u00A7a" + tpsStr, "\u00A77Owner: \u00A7fCloudFlareiq"), null);
+
         button(holder, 4, Material.NETHER_STAR,
-                "\u00A76\u00A7l\u2726 C-FLARE CONTROL CENTER \u00A76\u00A7l\u2726",
+                "\u00A7f" + icon(PackIcons.CREST) + "\u00A74\u00A7lC-FLARE CONTROL DECK",
                 List.of(
-                        "\u00A78\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501",
-                        "\u00A77Online Players: \u00A7f" + online,
-                        "\u00A77Saved Replays: \u00A76" + replays,
-                        "\u00A77Resource Pack: " + (packOnline ? "\u00A7a\u25CF ONLINE" : "\u00A7c\u25CF OFFLINE"),
-                        "\u00A77Ban Animation: \u00A7a\u25CF 6 CINEMATIC SCENES",
-                        "\u00A78\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501",
-                        "\u00A7eClick modules below to navigate"
+                        "\u00A78" + (iconsOn ? PackIcons.DIVIDER.repeat(8) : "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501"),
+                        "\u00A77Active Pilots: \u00A7f" + online,
+                        "\u00A77Replay Vault: \u00A76" + replays + " snapshot(s)",
+                        "\u00A77Pack Server: " + (packOnline ? "\u00A7a\u25CF ONLINE" : "\u00A7c\u25CF OFFLINE"),
+                        "\u00A77Icon Engine: " + (iconsOn ? "\u00A7a\u25CF ACTIVE" : "\u00A7c\u25CF OFF"),
+                        "\u00A78" + (iconsOn ? PackIcons.DIVIDER.repeat(8) : "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501"),
+                        "\u00A7eSelect a console module below"
                 ), null);
+
+        button(holder, 6, packOnline ? Material.EMERALD : Material.REDSTONE,
+                "\u00A7f" + icon(PackIcons.PACKET) + "\u00A7a\u00A7lPACK TELEMETRY",
+                List.of("\u00A77HTTP Port: \u00A7f" + EmbeddedPackServer.configuredPort(),
+                        "\u00A77Status: " + (packOnline ? "\u00A7aONLINE" : "\u00A7cOFFLINE")), "cflare menu pack");
 
         // Primary row — Core Intelligence Modules
         button(holder, 19, Material.SHIELD,
-                "\u00A7c\u00A7l\u26E8 Threat Shield",
-                List.of("\u00A77Live player risk & confidence scores", "\u00A77Active mitigation status", "", "\u00A7e\u25B6 Click to open Shield"),
+                "\u00A7f" + icon(PackIcons.THREATSHIELD) + "\u00A7c\u00A7lTHREAT SHIELD",
+                List.of("\u00A77Live player risk & confidence scores", "\u00A77Mitigation & Shadow Mode monitor", "", "\u00A7e\u25B6 Open Threat Shield"),
                 "cflare menu shield");
         button(holder, 21, Material.PLAYER_HEAD,
-                "\u00A7b\u00A7l\u25C9 Player Intelligence",
-                List.of("\u00A77Inspect " + online + " online player(s)", "\u00A77Ping, UUID & forensic reports", "", "\u00A7e\u25B6 Click to browse players"),
+                "\u00A7f" + icon(PackIcons.OWNER) + "\u00A7b\u00A7lPLAYER RADAR",
+                List.of("\u00A77Inspect " + online + " online player(s)", "\u00A77Ping, UUID & forensic profiles", "", "\u00A7e\u25B6 Browse Players"),
                 "cflare menu players");
         button(holder, 23, Material.WRITABLE_BOOK,
-                "\u00A76\u00A7l\u25A3 Replay Vault",
-                List.of("\u00A77" + replays + " ban evidence snapshot(s)", "\u00A77Read-only forensic metadata", "", "\u00A7e\u25B6 Click to open vault"),
+                "\u00A7f" + icon(PackIcons.REPLAY) + "\u00A76\u00A7lREPLAY VAULT",
+                List.of("\u00A77" + replays + " ban evidence snapshot(s)", "\u00A77Read-only forensic metadata", "", "\u00A7e\u25B6 Open Replay Vault"),
                 "cflare menu replays");
         button(holder, 25, packOnline ? Material.EMERALD_BLOCK : Material.REDSTONE_BLOCK,
-                "\u00A7a\u00A7l\u26A1 Resource Pack Engine",
+                "\u00A7f" + icon(PackIcons.WORDMARK_SMALL) + "\u00A7a\u00A7lPACK ENGINE",
                 List.of("\u00A77HTTP Server: " + (packOnline ? "\u00A7aONLINE" : "\u00A7cOFFLINE"),
-                        "\u00A77Port: \u00A7f" + EmbeddedPackServer.configuredPort(),
-                        "\u00A77Mandatory enforcement active", "", "\u00A7e\u25B6 Click for diagnostics"),
+                        "\u00A77Mandatory enforcement active",
+                        "\u00A77Port: \u00A7f" + EmbeddedPackServer.configuredPort(), "", "\u00A7e\u25B6 Open Diagnostics"),
                 "cflare menu pack");
 
-        // Secondary row — System Operations
+        // Secondary row — System Flight Operations
         button(holder, 29, Material.COMPARATOR,
-                "\u00A7b\u00A7l\u2699 Performance",
+                "\u00A7f" + icon(PackIcons.TIMER) + "\u00A7b\u00A7lPERFORMANCE",
                 List.of("\u00A77Prediction engine timing metrics", "", "\u00A7e\u25B6 Run /cflare perf"),
                 "cflare perf");
-        button(holder, 31, Material.REDSTONE_TORCH,
-                "\u00A76\u00A7l\u2692 Self-Test Suite",
-                List.of("\u00A77Run offline regression checks", "\u00A77Checks pack, math & shield classes", "", "\u00A7e\u25B6 Run /cflare test run"),
+        button(holder, 31, Material.ANVIL,
+                "\u00A7f" + icon(PackIcons.BAN) + "\u00A76\u00A7lSELF-TEST SUITE",
+                List.of("\u00A77Verify pack, math & shield checks", "", "\u00A7e\u25B6 Run /cflare test run"),
                 "cflare test run");
         button(holder, 33, Material.CLOCK,
-                "\u00A7e\u00A7l\u21BB Reload Config",
-                List.of("\u00A77Hot-reload C-Flare configuration", "\u00A7cRequires cflare.reload", "", "\u00A7e\u25B6 Run /cflare reload"),
+                "\u00A7f" + icon(PackIcons.MOVE) + "\u00A7e\u00A7lHOT RELOAD",
+                List.of("\u00A77Reload config & messages live", "\u00A7cRequires cflare.reload", "", "\u00A7e\u25B6 Run /cflare reload"),
                 "cflare reload");
         button(holder, 35, Material.BOOK,
-                "\u00A7d\u00A7l\u2753 Commands & Help",
+                "\u00A7f" + icon(PackIcons.DISCORD) + "\u00A7d\u00A7lCOMMANDS & HELP",
                 List.of("\u00A77View all commands & version", "", "\u00A7e\u25B6 Run /cflare help"),
                 "cflare help");
 
-        button(holder, 49, Material.BARRIER, "\u00A7c\u2716 Close Dashboard", List.of("\u00A77Exit C-Flare Nexus"), null);
+        button(holder, 49, Material.BARRIER, "\u00A7c\u2716 Close Cockpit", List.of("\u00A77Exit C-Flare Control Deck"), null);
         player.openInventory(holder.inventory);
     }
 
     private void openPlayers(Player player) {
-        MenuHolder holder = create(Page.PLAYERS, "\u00A78\u2503 \u00A7b\u00A7lPLAYERS \u00A78\u2022 \u00A77Shield Reports");
-        decorateDashboard(holder.inventory);
+        String title = "\u00A7f" + icon(PackIcons.OWNER) + "\u00A7b\u00A7lPLAYER RADAR \u00A78\u2503 \u00A77Shield";
+        MenuHolder holder = create(Page.PLAYERS, title);
+        decorateCockpit(holder.inventory);
         List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
         int slot = 10;
         for (Player target : online) {
@@ -188,7 +242,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
                     "\u00A77UUID: \u00A7f" + target.getUniqueId(),
                     "\u00A77Ping: \u00A7a" + target.getPing() + " ms",
                     "",
-                    "\u00A7e\u25B6 Click to open Shield report")));
+                    "\u00A7e\u25B6 Click for Shield report")));
             holder.commands.put(slot, "cflare shield " + target.getName());
             slot = nextGridSlot(slot);
         }
@@ -198,8 +252,9 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
     }
 
     private void openReplays(Player player) {
-        MenuHolder holder = create(Page.REPLAYS, "\u00A78\u2503 \u00A76\u00A7lREPLAY VAULT \u00A78\u2022 \u00A77Evidence");
-        decorateDashboard(holder.inventory);
+        String title = "\u00A7f" + icon(PackIcons.REPLAY) + "\u00A76\u00A7lREPLAY VAULT \u00A78\u2503 \u00A77Evidence";
+        MenuHolder holder = create(Page.REPLAYS, title);
+        decorateCockpit(holder.inventory);
         List<ReplayLibrary.ReplayFileInfo> replays = ReplayRecorder.listSavedReplays(28);
         int slot = 10;
         for (ReplayLibrary.ReplayFileInfo replay : replays) {
@@ -218,13 +273,14 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
     }
 
     private void openPack(Player player) {
-        MenuHolder holder = create(Page.PACK, "\u00A78\u2503 \u00A7a\u00A7lRESOURCE PACK \u00A78\u2022 \u00A77Diagnostics");
-        decorateDashboard(holder.inventory);
+        String title = "\u00A7f" + icon(PackIcons.WORDMARK_SMALL) + "\u00A7a\u00A7lPACK ENGINE \u00A78\u2503 \u00A77Diagnostics";
+        MenuHolder holder = create(Page.PACK, title);
+        decorateCockpit(holder.inventory);
         boolean resource = EmbeddedPackServer.hasEmbeddedPackResource();
         boolean started = EmbeddedPackServer.isHttpServerStarted();
         button(holder, 20, resource ? Material.LIME_DYE : Material.RED_DYE,
                 resource ? "\u00A7a\u00A7lEmbedded Pack: FOUND" : "\u00A7c\u00A7lEmbedded Pack: MISSING",
-                List.of("\u00A77Asset: \u00A7fcflare-pack.zip", "\u00A77Includes Maroon Royal icons & sounds"), null);
+                List.of("\u00A77Asset: \u00A7fcflare-pack.zip", "\u00A77Maroon Royal icons & sounds"), null);
         String diagnostics = EmbeddedPackServer.diagnosticSummary();
         List<String> diagnosticLore = new ArrayList<>();
         diagnosticLore.add("\u00A77Port: \u00A7f" + EmbeddedPackServer.configuredPort());
@@ -246,14 +302,16 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         return holder;
     }
 
-    private void decorateDashboard(Inventory inventory) {
+    private void decorateCockpit(Inventory inventory) {
         ItemStack dark = item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
-        ItemStack accent = item(Material.RED_STAINED_GLASS_PANE, " ", List.of());
-        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
-        for (int i = 0; i < 54; i++) inventory.setItem(i, filler);
+        ItemStack crimson = item(Material.RED_STAINED_GLASS_PANE, " ", List.of());
+        ItemStack gold = item(Material.YELLOW_STAINED_GLASS_PANE, " ", List.of());
+        ItemStack deck = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
+        for (int i = 0; i < 54; i++) inventory.setItem(i, deck);
         for (int i = 0; i < 9; i++) {
-            inventory.setItem(i, (i % 2 == 0) ? accent : dark);
-            inventory.setItem(45 + i, (i % 2 == 0) ? accent : dark);
+            ItemStack trim = (i == 4) ? gold : ((i % 2 == 0) ? crimson : dark);
+            inventory.setItem(i, trim);
+            inventory.setItem(45 + i, (i % 2 == 0) ? crimson : dark);
         }
         for (int row = 1; row < 5; row++) {
             inventory.setItem(row * 9, dark);
@@ -262,7 +320,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
     }
 
     private void footer(MenuHolder holder) {
-        button(holder, 49, Material.ARROW, "\u00A7f\u00A7l\u2190 Back to Dashboard", List.of("\u00A77Return to C-Flare Nexus"), "cflare menu");
+        button(holder, 49, Material.ARROW, "\u00A7f\u00A7l\u2190 Back to Cockpit", List.of("\u00A77Return to C-Flare Control Deck"), "cflare menu");
     }
 
     private void button(MenuHolder holder, int slot, Material material, String name, List<String> lore, String command) {

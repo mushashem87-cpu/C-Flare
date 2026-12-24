@@ -130,21 +130,41 @@ public class PunishmentManager implements ConfigReloadable {
         return PackIcons.LOW;
     }
 
+    private String applyPackFormatting(String template) {
+        if (template == null || !EmbeddedPackServer.useIcons()) return template;
+        String brand = PackIcons.OWNER + " " + PackIcons.WORDMARK + " &8\u2503";
+        String out = template
+                .replace("%prefix%", brand)
+                .replace("&#8B0000<bold>C-FLARE</bold> &8|", brand)
+                .replace("C-FLARE &8|", brand);
+        if (!out.contains("%check_icon%")) {
+            out = out.replace("%check_name%", "%check_icon% %check_name%");
+        }
+        // Replace bracketed severity text with crisp icon badge only (avoid duplicate [!CRIT] [CRITICAL]).
+        if (out.contains("%severity_icon%")) {
+            out = out.replace("&8[%severity%&8]", "")
+                    .replace("[%severity%]", "")
+                    .replace("  ", " ");
+        } else {
+            out = out.replace("&8[%severity%&8]", "%severity_icon%")
+                    .replace("[%severity%]", "%severity_icon%");
+        }
+        return out;
+    }
+
     private String replaceAlertPlaceholders(String original, int vl, Check check, String verbose) {
         boolean useIcons = EmbeddedPackServer.useIcons();
-        String resolvedAlert = alertString;
-        if (useIcons && resolvedAlert != null && !resolvedAlert.contains("%check_icon%")) {
-            resolvedAlert = PackIcons.OWNER + " " + resolvedAlert.replace("%check_name%", "%check_icon% %check_name%").replace("[%severity%]", "%severity_icon% [%severity%]");
-        }
+        String resolvedAlert = applyPackFormatting(alertString);
+        String resolvedProxy = applyPackFormatting(proxyAlertString);
         return MessageUtil.replacePlaceholders(player, original
                 .replace("[alert]", resolvedAlert)
-                .replace("[proxy]", proxyAlertString)
-                .replace("%check_icon%", EmbeddedPackServer.useIcons() ? PackIcons.forCheck(check.getCheckName()) : "")
-                .replace("%severity_icon%", EmbeddedPackServer.useIcons() ? severityIcon(vl) : "")
+                .replace("[proxy]", resolvedProxy)
+                .replace("%check_icon%", useIcons ? PackIcons.forCheck(check.getCheckName()) : "")
+                .replace("%severity_icon%", useIcons ? severityIcon(vl) : "")
                 .replace("%check_name%", check.getDisplayName())
                 .replace("%experimental%", check.isExperimental() ? experimentalSymbol : "")
                 .replace("%vl%", Integer.toString(vl))
-                .replace("%severity%", severityLabel(vl))
+                .replace("%severity%", useIcons ? severityIcon(vl) : severityLabel(vl))
                 .replace("%vl_bar%", vlBar(vl))
                 .replace("%description%", check.getDescription())
                 .replace("%stable_key%", check.getStableKey())

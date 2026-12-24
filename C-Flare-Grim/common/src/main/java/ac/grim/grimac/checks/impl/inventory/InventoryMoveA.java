@@ -10,33 +10,56 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 
+import java.util.UUID;
+
 /**
  * Active Inventory Move blocker (session based).
- * <p>
- * Opens a session at the first CLICK_WINDOW and keeps it until CLOSE_WINDOW. Whenever the player moves or sprints
- * inside the session (after a short 2-tick grace period), this check flags, cancels clicks, AND executes a setback
- * to physically stop the player from walking with an inventory open.
+ *
+ * Fixed for server-controlled menus (/cflare menu):
+ * - BukkitControlMenu grants a short grace window on open, click, and close so a server-closed
+ *   container never leaves a stale session active when the client does not emit CLOSE_WINDOW.
+ * - Adds a flag cooldown and higher tick threshold to prevent rapid false-ban bursts.
  */
 @CheckData(name = "InventoryMoveA", stableKey = "cflare.inventory.move_session",
         description = "Moved or sprinted while inventory was open", decay = 0.02)
 public class InventoryMoveA extends Check implements PacketReceiveListener {
-    private static final int GRACE_TICKS = 2;
-    private static final int SESSION_TIMEOUT_TICKS = 200;
-    private static final int TICKS_TO_FLAG = 2;
+    private static final int GRACE_TICKS = 3;
+    private static final int SESSION_TIMEOUT_TICKS = 160;
+    private static final int TICKS_TO_FLAG = 6;
+    private static final int FLAG_COOLDOWN_TICKS = 20;
+
 
     private long tick = 0L;
     private boolean active = false;
     private long startTick = 0L;
     private long lastClickTick = 0L;
+    private long lastFlagTick = -FLAG_COOLDOWN_TICKS;
     private int badTicks = 0;
 
     public InventoryMoveA(GrimPlayer player) {
         super(player);
     }
 
+    public static void grantMenuGrace(UUID uuid, long durationMs) {
+        MenuGraceRegistry.grant(uuid, durationMs);
+    }
+
+    public static boolean isInMenuGrace(UUID uuid) {
+        return MenuGraceRegistry.isActive(uuid);
+    }
+
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         PacketTypeCommon type = event.getPacketType();
+
+        if (isInMenuGrace(player.uuid)) {
+            active = false;
+            badTicks = 0;
+            if (WrapperPlayClientPlayerFlying.isFlying(type)) {
+                tick++;
+            }
+            return;
+        }
 
         if (WrapperPlayClientPlayerFlying.isFlying(type)) {
             tick++;
@@ -64,7 +87,7 @@ public class InventoryMoveA extends Check implements PacketReceiveListener {
     }
 
     private void evaluate() {
-        if (tick - lastClickTick > SESSION_TIMEOUT_TICKS || player.disableGrim) {
+        if (tick - lastClickTick > SESSION_TIMEOUT_TICKS || player.disableGrim || isInMenuGrace(player.uuid)) {
             active = false;
             badTicks = 0;
             return;
@@ -74,7 +97,8 @@ public class InventoryMoveA extends Check implements PacketReceiveListener {
         boolean moving = MultiActionsC.isVerboseSprinting(player) || MultiActionsC.isVerboseInput(player);
         if (moving) {
             badTicks++;
-            if (badTicks >= TICKS_TO_FLAG) {
+            if (badTicks >= TICKS_TO_FLAG && tick - lastFlagTick >= FLAG_COOLDOWN_TICKS) {
+                lastFlagTick = tick;
                 if (flag("sprint=" + player.isSprinting + " ticks=" + badTicks + " since=" + (tick - startTick))) {
                     if (shouldModifyPackets()) {
                         player.getSetbackTeleportUtil().executeNonSimulatingSetback();

@@ -19,13 +19,21 @@ Punishments:
     remove-violations-after: 300
     checks:
       - "Timer"
-      - "TimerLimit"
+      - "!TimerLimit"
     commands:
       - "5:5 [alert]"
       - "1:1 [log]"
       - "15:15 [webhook]"
       - "15:15 [proxy]"
       - "25:0 cflare tempban %player% 12h Timer detected (C-Flare)"
+  TimerLimit:
+    remove-violations-after: 300
+    checks:
+      - "TimerLimit"
+    commands:
+      - "5:5 [alert]"
+      - "1:1 [log]"
+      - "15:15 [webhook]"
   GroundSpoof:
     remove-violations-after: 300
     checks:

@@ -3,6 +3,7 @@ package ac.grim.grimac.checks.impl.multiactions;
 import ac.grim.grimac.api.storage.verbose.Verbose;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
+import ac.grim.grimac.checks.impl.inventory.MenuGraceRegistry;
 import ac.grim.grimac.checks.type.PacketReceiveListener;
 import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
@@ -21,6 +22,7 @@ public class MultiActionsD extends Check implements PacketReceiveListener {
     public void onPacketReceive(PacketReceiveEvent event) {
         if (event.getPacketType() != PacketType.Play.Client.CLOSE_WINDOW) return;
         if (player.serverOpenedInventoryThisTick) return;
+        if (MenuGraceRegistry.isActive(player.uuid)) return;
 
         boolean sprinting = MultiActionsC.isVerboseSprinting(player);
         boolean sneaking = MultiActionsC.isVerboseSneaking(player);
