@@ -7,9 +7,6 @@ import ac.grim.grimac.manager.replay.ReplayLibrary;
 import ac.grim.grimac.manager.resourcepack.EmbeddedPackServer;
 import ac.grim.grimac.manager.resourcepack.PackIcons;
 import ac.grim.grimac.platform.api.sender.Sender;
-import io.github.retrooper.packetevents.adventure.serializer.legacy.LegacyComponentSerializer;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import ac.grim.grimac.platform.api.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -59,16 +56,16 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         // Keep the GUI on the standard Paper/Bukkit scheduler; Folia falls back to the safe chat console.
         if (GrimAPI.INSTANCE.getPlatform() == Platform.FOLIA) return false;
         if (!player.hasPermission("cflare.menu")) {
-            player.sendMessage(Component.text("You do not have permission to open this menu.", NamedTextColor.RED));
+            player.sendMessage("§cYou do not have permission to open this menu.");
             return true;
         }
         String requested = section == null ? "home" : section.toLowerCase(java.util.Locale.ROOT);
         if ((requested.equals("replays") || requested.equals("replay")) && !player.hasPermission("cflare.replay")) {
-            player.sendMessage(Component.text("Missing permission: cflare.replay", NamedTextColor.RED));
+            player.sendMessage("§cMissing permission: cflare.replay");
             return true;
         }
         if (requested.equals("shield") && !player.hasPermission("cflare.shield")) {
-            player.sendMessage(Component.text("Missing permission: cflare.shield", NamedTextColor.RED));
+            player.sendMessage("§cMissing permission: cflare.shield");
             return true;
         }
         switch (requested) {
@@ -96,19 +93,19 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         String command = holder.commands.get(slot);
         if (command == null) return;
         if (command.startsWith("cflare perf") && !player.hasPermission("cflare.performance")) {
-            player.sendMessage(Component.text("Missing permission: cflare.performance", NamedTextColor.RED));
+            player.sendMessage("§cMissing permission: cflare.performance");
             return;
         }
         if (command.startsWith("cflare replay") && !player.hasPermission("cflare.replay")) {
-            player.sendMessage(Component.text("Missing permission: cflare.replay", NamedTextColor.RED));
+            player.sendMessage("§cMissing permission: cflare.replay");
             return;
         }
         if (command.startsWith("cflare shield") && !player.hasPermission("cflare.shield")) {
-            player.sendMessage(Component.text("Missing permission: cflare.shield", NamedTextColor.RED));
+            player.sendMessage("§cMissing permission: cflare.shield");
             return;
         }
         if (command.equals("cflare reload") && !player.hasPermission("cflare.reload")) {
-            player.sendMessage(Component.text("Missing permission: cflare.reload", NamedTextColor.RED));
+            player.sendMessage("§cMissing permission: cflare.reload");
             return;
         }
         player.closeInventory();
@@ -223,8 +220,8 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.displayName(LegacyComponentSerializer.legacySection().deserialize(name));
-            meta.lore(lore.stream().map(LegacyComponentSerializer.legacySection()::deserialize).toList());
+            meta.setDisplayName(name);
+            meta.setLore(lore);
             stack.setItemMeta(meta);
         }
         return stack;

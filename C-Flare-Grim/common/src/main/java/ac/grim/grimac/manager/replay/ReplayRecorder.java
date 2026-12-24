@@ -125,7 +125,8 @@ public class ReplayRecorder extends GrimProcessor implements PreViaPacketReceive
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
         // The resource pack does not depend on replay recording
         long packNow = System.currentTimeMillis();
-        if (!packSent && packNow >= nextPackAttemptMs) {
+        if (!packSent && packNow >= nextPackAttemptMs
+                && event.getConnectionState() == com.github.retrooper.packetevents.protocol.ConnectionState.PLAY) {
             packSent = ac.grim.grimac.manager.resourcepack.EmbeddedPackServer.sendIfEnabled(player);
             // Avoid retrying on every movement packet while the global HTTP server is in backoff.
             nextPackAttemptMs = packNow + 60_000L;

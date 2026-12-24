@@ -215,6 +215,9 @@ public final class EmbeddedPackServer {
             Component prompt = Component.text(promptText);
 
             player.user.sendPacket(new WrapperPlayServerResourcePackSend(PACK_UUID, url, hash, required, prompt));
+            LogUtil.info("C-Flare Pack: sent resource pack request to " + player.getName()
+                    + " (url=" + url + ", sha1=" + (hash != null && hash.length() >= 10 ? hash.substring(0, 10) : hash)
+                    + "..., required=" + required + ").");
             return true;
         } catch (Throwable t) {
             synchronized (SENT_SESSIONS) {
