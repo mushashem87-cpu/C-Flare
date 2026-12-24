@@ -414,7 +414,6 @@ public final class EmbeddedPackServer {
                     + ". Ensure this TCP port is reachable from players; configure resource-pack.public-host "
                     + "for remote hosting or resource-pack.external-url for an external HTTPS URL.");
         } catch (Throwable t) {
-            int port = Math.max(1024, Math.min(65535, cfg.getIntElse("resource-pack.port", 25580)));
             LogUtil.warn("C-Flare Pack: built-in HTTP server could not bind/start on port " + port + ": "
                     + t.getClass().getSimpleName() + ": " + t.getMessage()
                     + ". Check whether the port is already in use and allow inbound TCP " + port
