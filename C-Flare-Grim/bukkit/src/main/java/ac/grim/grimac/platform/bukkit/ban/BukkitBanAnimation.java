@@ -668,7 +668,7 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         ItemStack item = new ItemStack(Material.NETHERITE_SWORD);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            try { meta.setItemModel(new NamespacedKey("cflare", key)); } catch (Throwable ignored) { }
+            try { meta.getClass().getMethod("setItemModel", NamespacedKey.class).invoke(meta, new NamespacedKey("cflare", key)); } catch (Throwable ignored) { }
             meta.setUnbreakable(true);
             meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_UNBREAKABLE);
             item.setItemMeta(meta);
