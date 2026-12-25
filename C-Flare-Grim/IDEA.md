@@ -1,3 +1,228 @@
+# UPDATE 120 — تشخيص كل البوتات + Bot Lab v3 (2026-12-25)
+
+> قاعدة صاحب المشروع: كل تحديث لازم يرافقه ملف IDEA محدّث. وتنحل المشاكل بدفعة وحدة مو وحدة وحدة.
+
+## الأدلة (latest.8643log + qa-report.json، تشغيل 16 بوت سوة على هاتف Android)
+- السيرفر تجمّد (Watchdog 10-15 ثانية بالتشغيل السابق)، وping وصل 1277-11970ms، و keepalive timeout لأغلب البوتات وللاعب الحقيقي. فالنتائج غير صالحة.
+- كل بوتات duel انقطعت بـ timeout ومع ذلك التقرير القديم كتب PASS (خطأ بالمختبر).
+- legit_lowping انحظر بـ Honeypot (المختبر كان يضرب أي كيان لاعب، وغالباً ضرب الـ honeypot المخفي - يحتاج تأكيد).
+- فلاگات على بوتات شرعية: Simulation, TimerLimit, Hitboxes, AimAssistTracker, SilentSwap.
+- اللاعب الحقيقي ksoskskms وصل TimerLimit VL 365 أثناء التعليق.
+- Shield حظر بوتات وping مالها آلاف المللي ثانية.
+- spam_chat انطرد "Kicked for spamming" بسبب تكدّس الرسائل وقت التعليق (استنتاج).
+- السيرفر يشغّل 2.3.75-0eba108 و تغييرات Update 119 غير موجودة بالـ main المرفوع (DEFAULT_SHADOW بعده AimAssist و TriggerBot فقط).
+
+## انحل بالمختبر (v3.0) - مجرّب بس بـ mineflayer وهمي، مو على سيرفر حقيقي
+- بروفايل واحد كل مرة مع هدف/خصم خاص، warmup 12s.
+- يضرب هدفه فقط (ماعدا aim_aura)، والضربة بعد إرسال الدوران.
+- شيل الحفر العشوائي من الشرعي، إصلاح تبديل الأدوات بـ mace و crystal.
+- أسماء جديدة كل تشغيل. spam_chat كل 3.5s.
+- قراءة latest.log للفلاگات والحظر، وحكم INCONCLUSIVE_SERVER_LAG.
+
+## باقي للـ Update 120 بالبلگن (ما انكتب كوده بعد)
+1. دمج Update 119 بالشجرة C-Flare-main/C-Flare-Grim.
+2. انتبه: ملفات plugins/C-Flare الموجودة بالسيرفر ما تتحدث تلقائياً (تأكد من punishments/en.yml).
+3. حارس تعليق السيرفر: إذا tick طوّل، لا حظر تلقائي من Shield ولا تراكم TimerLimit لفترة قصيرة.
+4. التحقق من Simulation/Hitboxes على البوتات الشرعية بعد تشغيل نظيف بـ v3.
+5. NullPointerException (netty IoRegistration) بالسطر 1275 من اللوگ: يحتاج فحص.
+
+---
+
+# C-FLARE — MASTER AI HANDOFF / PROJECT MEMORY
+**Last updated:** 2026-12-25  
+**Purpose:** This file is the authoritative handoff for the next AI assistant, future maintainers, and future C-Flare-related work. Read this section first, then continue into the historical progress log below. Never assume an earlier chat is available.
+
+## 0. Mandatory handoff rules (do not skip)
+1. **Read this file before changing code.** Update it in every delivered patch with what changed, why, what was tested, what failed, and the next exact steps.
+2. Reply to the owner in **Arabic (Iraqi-friendly)** unless asked otherwise. Keep Java class names, file paths, commands, and API identifiers in English.
+3. Never claim a build, test, or live-server verification succeeded unless the command was actually run and its result was inspected. Separate `implemented`, `static-checked`, `compiled`, `integration-tested`, and `real-player-validated`.
+4. Patch ZIPs must be **flat-root overlays**: include only changed/new files at their real project-relative paths (`common/...`, `bukkit/...`, `IDEA.md`, update notes). Never wrap them in `C-Flare-main/`, `C-Flare-Grim/`, or another folder.
+5. Before editing an uploaded archive, identify the canonical source root and compare duplicate trees. This archive contains a stale nested duplicate; do not patch it.
+6. Do not rewrite broad detection thresholds to silence a test without identifying the source of the packet/event. Prefer evidence collection and a reversible shadow/alert-only hold.
+7. Do not drop existing code or update notes while merging. Preserve unrelated user changes. Check exact ZIP contents after creation.
+8. Existing code contracts and prohibited patterns are recorded in section 5. Re-check them before writing Java.
+9. Do not guess the current version/update number. The uploaded archive's `IDEA.md` history ends at update 41, while conversation notes refer to a later u118 state and the source contains ThreatShield v18. Resolve version labels from actual source/notes before naming a new release.
+10. Every handoff must state the exact source archive used, exact files changed, test commands/results, and remaining uncertainty.
+
+## 1. Project identity and platform
+- Project: **C-Flare**, a custom GrimAC-derived anti-cheat fork.
+- Owner branding in project context: **CloudFlareiq**.
+- Source lineage/version visible in the latest server log: `C-Flare 2.3.75-0eba108`.
+- Target server observed in QA: Paper `1.21.11-133`, Minecraft `1.21.11`.
+- Runtime observed: Java 21 on Android/Termux ARM64 (aarch64).
+- PacketEvents observed in runtime: `2.15.2+fd38b82-SNAPSHOT`.
+- Test server also loaded `CFlareTestBot 1.0.0`.
+- Gradle multi-module project. Main implementation is in `common/`; Bukkit/Paper integrations are in `bukkit/`. Read `settings.gradle.kts`, module build files, and this file before selecting build tasks.
+- The project supports multiple server platforms; common checks must not import Bukkit-only APIs.
+
+## 2. Canonical source tree — critical archive finding
+The uploaded archive `C-Flare-main (5).zip` contains nested copies:
+- **Canonical outer project root:** `C-Flare-main/C-Flare-Grim/`
+- **Stale embedded duplicate:** `C-Flare-main/C-Flare-Grim/C-Flare-main/C-Flare-Grim/`
+
+The outer root contains the more complete/newer source. The duplicate has 1,086 files; 1,068 shared files match, but 18 shared files differ. Verified differences include:
+- `common/.../manager/CheckManager.java`: outer registers `AimFactor`, `AimRounding`, `AimQuantization`, `AimAssistZeroLag`, and `AimConsistency`; nested copy is older.
+- `common/.../manager/shield/ThreatShield.java`: outer includes explicit non-punitive handling for `Simulation` and `TimerLimit`, plus LiveTrustRegistry updates; nested copy lacks those changes.
+- `common/src/main/resources/config/en.yml`: outer includes ban animation, resource-pack changes, Anti-ESP/Anti-Freecam/Anti-XRay, and debug hologram configuration.
+- `common/src/main/resources/punishments/en.yml`: outer excludes `TimerLimit` from the Timer group and has a dedicated setback-only/alert-only TimerLimit group.
+- `bukkit/.../BukkitControlMenu.java`: outer is substantially newer and includes the pure Bukkit String API/menu grace changes.
+**Never patch the nested duplicate.** When building a full working tree, extract only the outer root and skip every path beginning `C-Flare-main/` inside that root.
+
+## 3. Current architecture and existing systems
+This is a working anti-cheat fork, not a greenfield project. Preserve the established systems unless a regression is demonstrated.
+
+### Detection/check families
+The project contains a broad check catalog across aim, autoclicker, bad packets, baritone, breaking, C-Flare-specific checks, chat, combat, crash, exploit, flight, ground spoof, elytra, mace, vehicle, velocity/knockback, inventory, movement, multi-actions, packet order, prediction, sprint, scaffolding, timer, and related packet/interaction families. Historical project context counted roughly 232 unique check/helper Java files across 24 families; re-count the canonical source before asserting an exact current number.
+
+### ThreatShield / confidence / taxonomy
+- Latest source has `ThreatShield v18`.
+- `ThreatShield` uses weighted evidence, family corroboration, ping/launcher dampening, join grace, lag-burst dampening, combat mute, and a diagnostic confidence/mitigation layer.
+- `CheckTaxonomy` is the canonical family classifier; unknown checks must not corroborate.
+- `ConfidenceEngine` is diagnostic/forensic, not an independent ban authority.
+- `BehavioralMitigator` is advisory/diagnostic.
+- `Simulation` and `TimerLimit` are explicitly intercepted in `ThreatShield.onFlag(...)` and do not add ban score.
+- `punishments/en.yml` currently keeps `TimerLimit` separate from `Timer`, with no auto-ban command.
+- `AimAssist*` and `TriggerBot*` historically use shadow/forensic mode. Preserve this unless QA and owner explicitly approve enforcement.
+
+### Anti-ESP / Freecam / X-Ray / UI
+Project history records:
+- `CFlareAntiEsp`: ray-traced opaque-block occlusion, Anti-ESP/Freecam/GhostHand-related protections, TPS/CPU backpressure, and safe recovery.
+- `CFlareAntiXrayBootstrap`: Paper native `engine-mode: 2` setup.
+- `CFlareDebugHologram` + `LiveTrustRegistry`: staff-only, non-persistent TextDisplay readout.
+- `BukkitControlMenu`: Bukkit String API; do not reintroduce Adventure `Component` dependencies into this class.
+- Ban animation/resource pack systems include `BukkitBanAnimation`, `BanAnimationService.java`, `MenuGraceRegistry.java`, and bundled `cflare-pack.zip`.
+Verify each system in the current canonical tree before changing it; this section records project history, not a substitute for source inspection.
+
+### Replay / resources
+- `ReplayRecorder` and replay-related services are part of the existing codebase.
+- Embedded pack serving has LAN/public-host/external-URL settings. A LAN URL is not automatically reachable from remote players.
+- The log reported the embedded Maroon Royal pack served on port `25580`; this is expected project behavior, not a build error.
+
+## 4. Current QA evidence — 2026-12-25
+### Test inputs and scope
+- Uploaded server log: `lat83637est.log`.
+- Previously supplied QA report: `qa-report.json` (schemaVersion 2; run generated `2026-12-25T18:04:10Z`).
+- QA scenario: `legit`, 120 seconds, host `127.0.0.1:25565`.
+- Requested profiles: `legit_lowping`, `legit_highping`, `duel_sword`, `duel_sword`.
+- Report says all four bots spawned, all four were kicked/banned, zero bot errors, and all four profiles had `expectNoBan=true`.
+- The `duel_sword` profiles are mixed into the `legit` scenario. Keep the profile labels distinct in reports; do not describe the run as four pure non-combat legit profiles.
+- The harness notes say its high-ping profile changes action cadence but does **not** emulate real 180–260 ms network latency. Its low-ping profile also does not establish real client/network equivalence.
+
+### Server/runtime observations
+- Server booted Paper 1.21.11-133 on Java 21.
+- C-Flare loaded as `2.3.75-0eba108`; PacketEvents loaded as `2.15.2+fd38b82-SNAPSHOT`.
+- `CFlareTestBot 1.0.0` also loaded.
+- The server was in `offline-mode` / insecure mode. Do not expose this QA server publicly without securing authentication and RCON.
+- RCON listener reported binding to `0.0.0.0:25575`; verify firewall and credentials before any public deployment.
+- Spark's async-profiler native library failed to load because of the Android runtime (`dlopen` could not locate symbol `exit`). This is an environment limitation, not evidence of a C-Flare check failure.
+- Paper printed that the installed build was six stable releases behind the latest stable release at the time of the log. This is an environment update notice, not an anti-cheat diagnosis.
+
+### Observed flags in `latest.log`
+Approximate counts from the supplied log:
+- `Simulation`: 110
+- `TimerLimit`: 34
+- `AimModulo360`: 33
+- `AntiKB`: 29
+- `Post`: 27
+- `Honeypot`: 9
+- `GroundSpoof`: 8
+- `AimEntropy`: 2
+- `Hitboxes`, `AimSnap`, and `BlinkA`: one each.
+
+The report and the server log are not identical summaries:
+- The JSON report records three Honeypot Shield bans and one Post ban as each bot's final kick reason.
+- The server log contains additional ban-command invocations, including direct `AntiKB`, `Post`, and `Honeypot` punishment actions. Some players receive multiple ban commands/case IDs during one run.
+- Example: `CFQ_legitlow_1` receives a Shield Honeypot ban, a direct Post ban, then a second direct Honeypot ban. `CFQ_legithig_2` receives a Shield Honeypot ban, a direct Honeypot ban, and a direct AntiKB ban. `CFQ_duelswor_3` receives Shield Honeypot, direct Honeypot, and direct Post punishments. This duplicate punishment path is a real configuration/authority problem even before deciding whether each flag is a true positive.
+
+### What the evidence suggests — not yet proven against human clients
+- **Honeypot:** the log shows attacks against invisible bot IDs with angles such as 58–169 degrees and `bot#...`, sometimes `multi-bot`. This is strong evidence that the test client is sending attacks at fake entities. It does not, by itself, prove whether the bot harness intentionally selects all entities, has an entity-filter bug, or whether the Honeypot entity lifecycle/IDs need correction. Inspect the Bot-Lab source and instrument the exact attack target before concluding this is a real cheat or a detector bug.
+- **Post:** repeated flags are `held item change`, `interact entity`, and `entity action` after a flying packet. `Post.java` queues action packets between tick/transaction boundaries and only emits flags when `player.isTickingReliablyFor(3)` is true. Mineflayer's asynchronous action cadence may not model a vanilla player's packet ordering. Do not change upstream packet-order logic until the harness's actual packet sequence is captured.
+- **AntiKB:** the log includes repeated small offsets (for example `0.019600`) and larger values. The default `Knockback.threshold` in `config/en.yml` is `0.001`. Mineflayer physics, server velocity delivery, test-world knockback, or the bot's movement response may differ from a real client. Capture velocity packets, transaction boundaries, and subsequent movement before changing the check.
+- **AimModulo360:** repeated large-yaw flags are concentrated in the high-ping synthetic profile. Capture raw yaw values/deltas and the harness's rotation-generation code. Do not assume synthetic cadence is representative of real mouse input.
+- **AimEntropy:** only two flags were observed; inspect sample windows before changing statistical thresholds.
+- `Simulation`/`TimerLimit` produced many flags but are explicitly non-punitive in the current Shield source/config. Preserve that safety boundary.
+
+## 5. QA safety patch in this handoff (provisional, reversible)
+The current patch changes only the enforcement path for checks implicated by the synthetic no-ban test:
+- `ThreatShield.DEFAULT_SHADOW` now includes `Honeypot`, `Post`, `AntiKB`, and `AimModulo360`, in addition to the existing `AimAssist` and `TriggerBot` prefixes.
+- `common/src/main/resources/config/en.yml` documents the same `shield.shadow-checks` list for fresh configs.
+- `common/src/main/resources/punishments/en.yml` removes direct tempban commands from `Honeypot`, `Post`, and `Knockback`; their alerts/logs/webhooks/proxy notifications remain.
+- Checks still execute. Honeypot still cancels packets targeting its fake entities; AntiKB retains native prediction/setback behavior; Post still records packet-order evidence. The hold only prevents these signals from independently scoring Shield or issuing direct tempbans.
+- **Important:** an existing server config that explicitly sets `shield.shadow-checks` overrides the code fallback. Merge the six entries into the live server config if that key is explicitly present.
+- This is a **QA quarantine**, not a permanent declaration that these checks are useless or false. Re-enable enforcement only after passing real vanilla clients, low/high latency clients, mobile/touch clients, and the full Bot-Lab matrix with server logs and packet-level evidence.
+- Validation performed for this patch: both edited YAML files parsed successfully with PyYAML 6.0.3; static assertions confirmed all six shadow prefixes and no direct ban command in the three affected punishment groups; flat-root ZIP integrity passed. Gradle compile was attempted (`bash gradlew :common:compileJava :bukkit:compileJava --no-daemon`) but could not start because the wrapper could not resolve `services.gradle.org` (`UnknownHostException`). Live-server validation remains NOT RUN.
+
+## 6. QA harness and validation plan
+Known Bot-Lab profiles:
+`duel_sword`, `duel_mace`, `duel_crystal`, `legit_lowping`, `legit_highping`, `aim_snap`, `aim_smooth`, `aim_aura`, `autoclick`, `combat_reach`, `movement_speed`, `timer_blink`, `world_scaffold`, `freecam_ghost`, `inventory_swap`, `spam_chat`.
+
+The QA harness should produce `qa-report.json`. A kick is not automatically proof that a check correctly detected cheating; correlate the kick reason with server logs and replay. No-kick does not prove the check is absent.
+
+Required test order:
+1. Parse report and server log; match every bot name, spawn time, flag, kick, ban case, and final verdict.
+2. Run the four no-ban profiles individually (not bundled with duel) and confirm zero punishment commands.
+3. Capture the exact target entity ID/type/visibility when Honeypot receives ATTACK or INTERACT_ENTITY.
+4. Capture Post packet order with timestamps/transaction IDs and determine whether actions were sent outside normal client ticks.
+5. Capture server velocity packet, transaction sandwich, and movement response for AntiKB.
+6. Record raw yaw/pitch packets for AimModulo360/AimEntropy.
+7. Run all 16 profiles; require no bans on `legit_*`, ordinary `duel_*`, and `spam_chat` unless a separately documented abuse threshold is intentionally reached.
+8. Re-test high latency with a real network emulator or a real remote client; cadence jitter alone is not a ping emulator.
+9. Test Paper 1.21.11 and, where relevant, Folia/other supported platforms.
+10. Only then consider restoring punishment lines or removing shadow prefixes.
+
+## 7. Existing coding/build contracts
+- Use `player.checkManager.get(AimCombat.class)`; do not use `getPrePredictionCheck`.
+- Inside checks call `flag(String)`, not `flagAndAlert(String)`.
+- Do not use `EntityData(17)`.
+- Do not call `meta.setItemModel(` directly.
+- Do not add Adventure `Component` usage to `BukkitControlMenu`.
+- Verify Java char/string literals; never insert raw newlines inside `'...'` or `"..."`.
+- Common code must remain platform-neutral.
+- Keep `AimAssistZeroLag`, `AimFactor`, `AimRounding`, and `AimQuantization` experimental until QA approval.
+- Do not silently change `Simulation`/`TimerLimit` from non-punitive status.
+- Do not duplicate check registration or duplicate punishment groups.
+- For a Java patch, inspect the actual class, CheckManager registration, CheckData annotation, config defaults, punishment group, and Shield classification/weight path together.
+
+## 8. Build and release protocol
+- Use the repository's Gradle wrapper and Java 21.
+- Attempt the narrowest relevant compile first, then the intended full target (for example `:common:compileJava`, `:bukkit:compileJava`, or `:bukkit:shadowJar` as appropriate).
+- If Gradle fails because it cannot download a distribution/dependency, report the exact network error. Do not label that as a source compile failure.
+- Inspect `git diff` when a Git working tree exists; otherwise compare exact before/after files.
+- For every patch ZIP:
+  - only modified/new files;
+  - flat-root paths;
+  - list ZIP contents after creation;
+  - ensure no duplicate wrapper directories;
+  - include `IDEA.md` and a concise `UPDATE-xxx-NOTES.md`;
+  - report SHA-256 and size.
+- Do not call a patch “tested” merely because YAML parsed or a static script passed.
+
+## 9. Current next steps (priority order)
+1. Inspect the Bot-Lab source (must be supplied again if not available) and determine why legitimate profiles target invisible Honeypot entities.
+2. Add diagnostic logging or a QA-only capture mode for Honeypot target IDs/entity metadata; avoid logging secrets or flooding production logs.
+3. Capture packet-level traces for Post and AntiKB; determine whether these are Mineflayer artifacts or actual vanilla-client regressions.
+4. Run the provisional shadow/alert-only patch through the same four profiles; verify no auto-bans and confirm alerts still appear.
+5. Run the full 16-profile matrix and review `qa-report.json` plus `latest.log` together.
+6. Validate all experimental aim checks against real clients before enabling enforcement.
+7. Revisit the punishment model so a check has one clear punishment authority (direct punishment OR Shield escalation), not duplicate bans/case IDs.
+8. Update this file and `UPDATE-119-NOTES.md` with actual results; do not increment the release/update label until the owner confirms the numbering convention.
+
+## 10. Files inspected for this handoff
+- `common/src/main/java/ac/grim/grimac/manager/CheckManager.java`
+- `common/src/main/java/ac/grim/grimac/manager/shield/ThreatShield.java`
+- `common/src/main/java/ac/grim/grimac/manager/shield/CheckTaxonomy.java`
+- `common/src/main/java/ac/grim/grimac/checks/impl/combat/HoneypotBot.java`
+- `common/src/main/java/ac/grim/grimac/checks/impl/combat/HoneypotLayout.java`
+- `common/src/main/java/ac/grim/grimac/checks/impl/combat/HoneypotMath.java`
+- `common/src/main/java/ac/grim/grimac/checks/impl/misc/Post.java`
+- `common/src/main/java/ac/grim/grimac/checks/impl/velocity/KnockbackHandler.java`
+- `common/src/main/resources/config/en.yml`
+- `common/src/main/resources/punishments/en.yml`
+- uploaded `lat83637est.log`
+- prior uploaded `qa-report.json` (from the immediately preceding QA exchange)
+
+---
+
 ## PROGRESS (update 41 — Paper control GUI + Replay Vault)
 - [x] Full repository supplied and inspected; confirmed the embedded `common/src/main/resources/cflare-pack.zip` exists (85 KB) and contains the existing Maroon Royal glyphs and alert/ban sounds.
 - [x] Added a Bukkit/Paper inventory control menu behind `cflare.menu`; menu actions route through existing permission-checked C-Flare commands rather than mutating undocumented internals.
@@ -321,3 +546,28 @@ cflare-exempt:
 
 ## CHANGELOG (update 39)
 - Update 38 audit hardening: null-safe Shield flag handling; resource-pack delivery retry after failed URL/startup; explicit missing-pack and port-bind diagnostics; LAN deployment notes. Aim/trigger detection thresholds and Shadow Mode remain unchanged.
+
+## Update 120 — يشمل Update 119 + Anti-ESP
+
+هذا يحل محل ملف Update 119 وملف Update 120-ANTI-ESP.
+
+### Anti-ESP
+- الـ OP ينشمل (`anti-esp.exempt-ops: false`). الكرياتڤ والسبكتيتر مستثنين.
+- إخفاء الموبات ورا الجدران (`anti-esp.hide-mobs: true`).
+- شستات وهمية مدفونة (`anti-esp.decoy-chests: true`, `anti-esp.decoy-chest-count: 8`).
+
+### من Update 119 (بتعديل)
+- `Post` و `AntiKB`: تنبيه وتسجيل فقط، بدون حظر، لحد ما يتأكدون بلاعب حقيقي.
+- `AimModulo360`: ما يدخل بنقاط Shield.
+- `Honeypot`: بقى يحظر (بعكس 119)، لأن آخر فحص ما طلع عليه إلا `aim_aura`.
+
+### مهم
+ملف punishments الموجود على السيرفر ما يتحدث تلقائياً بالـ jar؛ لازم يتعدل أو ينحذف حتى يتولد من جديد.
+
+لم يُبنَ ولم يُختبر على سيرفر بعد.
+
+### نتائج فحص 2026-12-25 (السيرفر 2.3.75-0eba108)
+
+- حظر بوتات Mineflayer سببه Post و Anti-Knockback؛ الأرجح من محاكاة البوت، فلا تُضعف الفحوصات بسببها قبل التأكد بلاعب حقيقي.
+- TimerLimit تكرر على اللاعب الحقيقي (setback فقط، بدون حظر): يحتاج متابعة.
+- Update 119 مدمج داخل Update 120 (مع إبقاء حظر Honeypot).

@@ -62,7 +62,7 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
-      - "12:0 cflare tempban %player% 1d Anti-Knockback detected (C-Flare)"
+      # QA HOLD: AntiKB remains alert/log/webhook only pending legit-client velocity validation.
   Post:
     remove-violations-after: 300
     checks:
@@ -71,7 +71,7 @@ Punishments:
       - "3:3 [alert]"
       - "1:1 [log]"
       - "10:10 [webhook]"
-      - "15:0 cflare tempban %player% 12h Post packet exploit (C-Flare)"
+      # QA HOLD: Post remains alert/log/webhook only pending real-client packet-order validation.
   BadPackets:
     remove-violations-after: 300
     checks:

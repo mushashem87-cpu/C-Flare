@@ -313,3 +313,15 @@ debug-hologram:
     permission: "cflare.alerts"
     max-distance: 48
     expire-seconds: 12
+
+# C-Flare ThreatShield QA safety profile.
+# These checks still alert/log and retain their native packet cancellation/setback behavior,
+# but are forensic-only and cannot add risk score or authorize a Shield ban until QA passes.
+# If your existing config already defines shield.shadow-checks, merge these entries into that list.
+shield:
+    shadow-checks:
+        - "AimAssist"
+        - "TriggerBot"
+        - "Post"
+        - "AntiKB"
+        - "AimModulo360"

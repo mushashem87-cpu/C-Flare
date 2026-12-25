@@ -78,7 +78,12 @@ public class ThreatShield extends GrimProcessor {
     private List<String> ladder;
     private List<String> shadowChecks;
     private long lastReportMs;
-    private static final List<String> DEFAULT_SHADOW = List.of("AimAssist", "TriggerBot");
+    // QA HOLD: these checks remain visible to staff but cannot contribute to Shield bans
+    // until the Mineflayer/Paper 1.21.11 false-positive cases are reproduced and resolved.
+    // Explicit shield.shadow-checks in a server config still overrides this fallback.
+    private static final List<String> DEFAULT_SHADOW = List.of(
+            "AimAssist", "TriggerBot", "Post", "AntiKB", "AimModulo360"
+    );
     private static volatile ConfigManager CONFIG;
 
     private double score = 0.0;
