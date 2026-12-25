@@ -292,3 +292,24 @@ update-permission-ticks: -1
 #                   auto-migrate up via the bundled updater on next start.
 config-flavor: V2
 config-version: 12
+
+
+# C-Flare Anti-ESP (hides distant players strictly behind solid opaque walls)
+anti-esp:
+    enabled: true
+
+# C-Flare Anti-Freecam / GhostHand (blocks interacting/breaking through solid walls)
+anti-freecam:
+    enabled: true
+
+
+# C-Flare Anti-XRay (auto-enables Paper's native Netty engine-mode: 2 on first startup)
+anti-xray:
+    auto-configure: true
+
+# C-Flare Live Debug Hologram (staff-only floating AVG % suspicion readout above flagged players)
+debug-hologram:
+    enabled: true
+    permission: "cflare.alerts"
+    max-distance: 48
+    expire-seconds: 12

@@ -59,6 +59,9 @@ import ac.grim.grimac.checks.impl.aim.AimGCD;
 import ac.grim.grimac.checks.impl.aim.AimRepeat;
 import ac.grim.grimac.checks.impl.aim.AimCombat;
 import ac.grim.grimac.checks.impl.aim.AimLinear;
+import ac.grim.grimac.checks.impl.aim.AimFactor;
+import ac.grim.grimac.checks.impl.aim.AimAssistZeroLag;
+import ac.grim.grimac.checks.impl.aim.AimRounding;
 import ac.grim.grimac.checks.impl.aim.AimSmooth;
 import ac.grim.grimac.checks.impl.aim.AimSnap;
 import ac.grim.grimac.checks.impl.aim.AimModulo360;
@@ -178,6 +181,8 @@ public class CheckManager implements BasicReloadable {
                 .put(AimSnap.class, new AimSnap(player))
                 .put(AimLinear.class, new AimLinear(player))
                 .put(AimSmooth.class, new AimSmooth(player))
+                .put(AimFactor.class, new AimFactor(player))
+                .put(AimRounding.class, new AimRounding(player))
 
                 // badpackets
                 .put(BadPacketsA.class, new BadPacketsA(player))
@@ -247,6 +252,7 @@ public class CheckManager implements BasicReloadable {
                 .put(AimUseItem.class, new AimUseItem(player))
                 .put(AimEntropy.class, new AimEntropy(player))
                 .put(AimAssistTracker.class, new AimAssistTracker(player))
+                .put(AimAssistZeroLag.class, new AimAssistZeroLag(player))
                 .put(AimAssistLock.class, new AimAssistLock(player))
                 .put(AimConsistency.class, new AimConsistency(player))
                 .put(ReplayRecorder.class, new ReplayRecorder(player))

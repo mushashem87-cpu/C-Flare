@@ -11,6 +11,9 @@ import ac.grim.grimac.command.CloudCommandService;
 import ac.grim.grimac.manager.control.ControlMenu;
 import ac.grim.grimac.manager.ban.BanAnimationService;
 import ac.grim.grimac.platform.bukkit.ban.BukkitBanAnimation;
+import ac.grim.grimac.platform.bukkit.debug.CFlareDebugHologram;
+import ac.grim.grimac.platform.bukkit.esp.CFlareAntiEsp;
+import ac.grim.grimac.platform.bukkit.esp.CFlareAntiXrayBootstrap;
 import ac.grim.grimac.platform.bukkit.menu.BukkitControlMenu;
 import ac.grim.grimac.internal.platform.bukkit.resolver.BukkitResolverRegistrar;
 import ac.grim.grimac.manager.init.Initable;
@@ -70,6 +73,8 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
     private final CloudPlatformCommandArguments commandArguments = new BukkitCloudPlatformCommandArguments();
     private BukkitControlMenu controlMenu;
     private BukkitBanAnimation banAnimation;
+    private CFlareAntiEsp antiEsp;
+    private CFlareDebugHologram debugHologram;
 
     @Getter private final PlatformPlayerFactory platformPlayerFactory = new BukkitPlatformPlayerFactory();
     @Getter private final PlatformPluginManager pluginManager = new BukkitPlatformPluginManager();
@@ -147,6 +152,13 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
         ControlMenu.install(controlMenu);
         banAnimation = new BukkitBanAnimation();
         Bukkit.getPluginManager().registerEvents(banAnimation, this);
+        antiEsp = new CFlareAntiEsp(this);
+        antiEsp.start();
+        CFlareAntiXrayBootstrap.ensureEnabled(this);
+        Bukkit.getPluginManager().registerEvents(antiEsp, this);
+        debugHologram = new CFlareDebugHologram(this);
+        debugHologram.start();
+        Bukkit.getPluginManager().registerEvents(debugHologram, this);
         BanAnimationService.install(banAnimation);
         GrimAPI.INSTANCE.start();
     }
@@ -156,6 +168,8 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
         ControlMenu.clear(controlMenu);
         BanAnimationService.clear(banAnimation);
         BukkitBanAnimation.restoreAll();
+        if (antiEsp != null) antiEsp.stop();
+        if (debugHologram != null) debugHologram.stop();
         MenuGraceRegistry.clearAll();
         GrimAPI.INSTANCE.stop();
     }

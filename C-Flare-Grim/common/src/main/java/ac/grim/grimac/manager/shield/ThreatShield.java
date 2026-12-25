@@ -143,8 +143,11 @@ public class ThreatShield extends GrimProcessor {
         // one into a ban source; retain their forensic evidence for staff review instead.
         if (name.startsWith("Simulation") || name.equalsIgnoreCase("TimerLimit")) {
             int ping = safePing();
-            confidence.recordFlag(name, weightOf(name), false, ping, now);
+            double bw = weightOf(name);
+            confidence.recordFlag(name, bw, false, ping, now);
             mitigator.recordFlag(name, 0.0, false, ping, now);
+            LiveTrustRegistry.record(player.getUniqueId(), name,
+                    LiveTrustRegistry.estimatePercent(score, effThreshold, bw, false, true), false, now);
             publishReport(now);
             return;
         }
@@ -174,6 +177,8 @@ public class ThreatShield extends GrimProcessor {
             int ping = safePing();
             confidence.recordFlag(name, baseWeight, false, ping, now);
             mitigator.recordFlag(name, weight, false, ping, now);
+            LiveTrustRegistry.record(player.getUniqueId(), name,
+                    LiveTrustRegistry.estimatePercent(score, effThreshold, baseWeight, false, true), false, now);
             publishReport(now);
             return;
         }
@@ -221,6 +226,8 @@ public class ThreatShield extends GrimProcessor {
         mitigator.recordFlag(name, add, hard, pingNow, now);
         perCheck.merge(name, add, Double::sum);
         score += add;
+        LiveTrustRegistry.record(player.getUniqueId(), name,
+                LiveTrustRegistry.estimatePercent(score, effThreshold, baseWeight, hard, false), hard, now);
         publishReport(now);
 
         // Escalate when score hits threshold AND either hard evidence was seen OR enough cheat families agree

@@ -11,6 +11,7 @@ import ac.grim.grimac.manager.resourcepack.EmbeddedPackServer;
 import ac.grim.grimac.manager.resourcepack.PackIcons;
 import ac.grim.grimac.platform.api.Platform;
 import ac.grim.grimac.platform.api.sender.Sender;
+import ac.grim.grimac.platform.bukkit.esp.CFlareAntiEsp;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -138,6 +139,22 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
             player.sendMessage("\u00A7c\u2716 Missing permission: cflare.reload");
             return;
         }
+        if (command.startsWith("cflare-toggle-") && !player.hasPermission("cflare.reload")) {
+            player.sendMessage("\u00A7c\u2716 Missing permission: cflare.reload");
+            return;
+        }
+        if (command.equals("cflare-toggle-esp")) {
+            boolean enabled = !CFlareAntiEsp.getEspEnabled();
+            CFlareAntiEsp.setEspEnabled(enabled);
+            openChecks(player);
+            return;
+        }
+        if (command.equals("cflare-toggle-freecam")) {
+            boolean enabled = !CFlareAntiEsp.getFreecamEnabled();
+            CFlareAntiEsp.setFreecamEnabled(enabled);
+            openChecks(player);
+            return;
+        }
         player.closeInventory();
         player.performCommand(command);
     }
@@ -250,8 +267,12 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         buttonModel(holder, 31, Material.PAPER, "\u00A7dShadow Mode", List.of("\u00A77Observe and correlate before enforcement"), null, "ui_shadow");
         buttonModel(holder, 33, Material.PAPER, "\u00A7eMonitoring", List.of("\u00A77Warning / review status indicator"), null, "ui_status_warning");
         buttonModel(holder, 35, Material.PAPER, "\u00A7cCritical", List.of("\u00A77Critical state indicator"), null, "ui_status_critical");
-        buttonModel(holder, 38, Material.PAPER, "\u00A7aON", List.of("\u00A77Active-state pill artwork"), null, "ui_toggle_on");
-        buttonModel(holder, 40, Material.PAPER, "\u00A78OFF", List.of("\u00A77Inactive-state pill artwork"), null, "ui_toggle_off");
+        boolean espOn = CFlareAntiEsp.getEspEnabled();
+        boolean freecamOn = CFlareAntiEsp.getFreecamEnabled();
+        buttonModel(holder, 38, Material.PAPER, "\u00A7fAnti-ESP: " + (espOn ? "\u00A7aON" : "\u00A7cOFF"),
+                List.of("\u00A77Toggle player occlusion protection", "\u00A78Click to change"), "cflare-toggle-esp", espOn ? "ui_toggle_on" : "ui_toggle_off");
+        buttonModel(holder, 40, Material.PAPER, "\u00A7fAnti-Freecam: " + (freecamOn ? "\u00A7aON" : "\u00A7cOFF"),
+                List.of("\u00A77Toggle wall interaction protection", "\u00A78Click to change"), "cflare-toggle-freecam", freecamOn ? "ui_toggle_on" : "ui_toggle_off");
         footer(holder);
         player.openInventory(holder.inventory);
     }
@@ -349,18 +370,8 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
     }
 
     private void decorateCockpit(Inventory inventory) {
-        ItemStack blank = item(Material.PAPER, " ", List.of());
-        for (int i = 0; i < 54; i++) inventory.setItem(i, blank);
-        // Thin maroon/gold frame; the resource-pack title banner supplies page identity.
-        ItemStack trim = item(Material.PAPER, " ", List.of());
-        for (int i = 0; i < 9; i++) {
-            inventory.setItem(i, trim);
-            inventory.setItem(45 + i, trim);
-        }
-        for (int row = 1; row < 5; row++) {
-            inventory.setItem(row * 9, trim);
-            inventory.setItem(row * 9 + 8, trim);
-        }
+        // Leave empty slots clean AIR so the full 176x222 Maroon Royal recessed wells show through (no white paper!).
+        inventory.clear();
     }
 
     private void footer(MenuHolder holder) {

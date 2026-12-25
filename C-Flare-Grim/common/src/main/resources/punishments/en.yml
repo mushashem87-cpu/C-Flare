@@ -34,6 +34,7 @@ Punishments:
       - "5:5 [alert]"
       - "1:1 [log]"
       - "15:15 [webhook]"
+      # Setback only (handled by the check). Never ban: lag spikes can trip it.
   GroundSpoof:
     remove-violations-after: 300
     checks:
