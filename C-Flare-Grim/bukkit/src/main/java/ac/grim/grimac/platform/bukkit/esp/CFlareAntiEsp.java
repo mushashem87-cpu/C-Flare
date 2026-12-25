@@ -28,7 +28,6 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -80,13 +79,15 @@ public final class CFlareAntiEsp implements Listener {
     /** Real containers currently faked as stone, per viewer. */
     private final Map<UUID, Set<Location>> hiddenTiles = new ConcurrentHashMap<>();
     /** Container positions per chunk, rebuilt after CHUNK_CACHE_MS. */
-    private final Map<String, CachedChunk> tileCache = new HashMap<>();
+    private final Map<ChunkCacheKey, CachedChunk> tileCache = new HashMap<>();
     private static final long CHUNK_CACHE_MS = 5000L;
     private static final int TILE_CHUNK_RADIUS = 4;
     private static final int MAX_CHUNK_SCANS_PER_VIEWER_PASS = 6;
     private static final int MAX_TILE_CHECKS_PER_VIEWER = 48;
     private static final double TILE_ALWAYS_SHOW_SQ = 4.0 * 4.0;
     private final Map<UUID, Integer> tileCursor = new ConcurrentHashMap<>();
+
+    private record ChunkCacheKey(UUID worldId, int chunkX, int chunkZ) { }
 
     private static final class CachedChunk {
         final long at;
@@ -323,14 +324,11 @@ public final class CFlareAntiEsp implements Listener {
     }
 
     private static boolean hasMobSightline(Location eye, Location base, double height) {
-        World world = eye.getWorld();
+        if (eye.getWorld() == null || !eye.getWorld().equals(base.getWorld())) return false;
         double[] offsets = {height * 0.9, height * 0.5, 0.1};
         for (double yOff : offsets) {
-            Vector delta = new Vector(base.getX() - eye.getX(), base.getY() + yOff - eye.getY(), base.getZ() - eye.getZ());
-            double dist = delta.length();
-            if (dist < 0.5) return true;
-            RayTraceResult hit = world.rayTraceBlocks(eye, delta.normalize(), dist - 0.15, FluidCollisionMode.NEVER, true);
-            if (hit == null || hit.getHitBlock() == null || !hit.getHitBlock().getType().isOccluding()) return true;
+            Location point = new Location(base.getWorld(), base.getX(), base.getY() + yOff, base.getZ());
+            if (hasClearSightline(eye, point, null)) return true;
         }
         return false;
     }
@@ -492,7 +490,7 @@ public final class CFlareAntiEsp implements Listener {
     }
 
     private List<Location> containersIn(World world, int chunkX, int chunkZ, int[] scanBudget, int scanLimit) {
-        String key = world.getUID() + ':' + chunkX + ':' + chunkZ;
+        ChunkCacheKey key = new ChunkCacheKey(world.getUID(), chunkX, chunkZ);
         long now = System.currentTimeMillis();
         CachedChunk cached = tileCache.get(key);
         if (cached != null && now - cached.at < CHUNK_CACHE_MS) return cached.list;
@@ -531,28 +529,52 @@ public final class CFlareAntiEsp implements Listener {
         return false;
     }
 
-    /** Walks through non-occluding collision shapes without jumping over the next opaque block. */
+    /** Walks through transparent collision shapes while continuing to test blocks behind them. */
     private static boolean hasClearTileRay(Location eye, Location target, Location targetBlock) {
+        return hasClearSightline(eye, target, targetBlock);
+    }
+
+    /**
+     * A shared, bounded ray walker for players, mobs, containers, and interaction checks.
+     * Non-occluding blocks are traversed instead of being treated as an automatic clear line;
+     * opaque blocks still terminate the ray. The cap makes pathological transparent corridors
+     * conservative (hidden/blocked) without allowing unbounded work on the server tick thread.
+     */
+    private static boolean hasClearSightline(Location eye, Location target, Location targetBlock) {
+        if (eye == null || target == null || eye.getWorld() == null
+                || !eye.getWorld().equals(target.getWorld())) return false;
         World world = eye.getWorld();
+        if (targetBlock != null && !world.equals(targetBlock.getWorld())) return false;
+
         Vector delta = target.toVector().subtract(eye.toVector());
         double distance = delta.length();
+        if (!Double.isFinite(distance)) return false;
         if (distance < 0.5) return true;
-        Vector direction = delta.multiply(1.0 / distance);
-        Location from = eye.clone();
-        double remaining = distance;
 
-        for (int step = 0; step < 16; step++) {
-            RayTraceResult hit = world.rayTraceBlocks(from, direction, remaining, FluidCollisionMode.NEVER, true);
+        double rayDistance = targetBlock == null ? Math.max(0.0, distance - 0.15) : distance;
+        if (rayDistance <= 0.05) return true;
+        Vector direction = delta.multiply(1.0 / distance);
+        Vector advanceBy = direction.clone().multiply(0.05);
+        Location from = eye.clone();
+        double remaining = rayDistance;
+
+        for (int transparentBlocks = 0; transparentBlocks < 24; transparentBlocks++) {
+            RayTraceResult hit = world.rayTraceBlocks(
+                    from, direction, remaining, FluidCollisionMode.NEVER, true
+            );
             if (hit == null || hit.getHitBlock() == null) return true;
+
             Block hitBlock = hit.getHitBlock();
-            if (hitBlock.getX() == targetBlock.getBlockX() && hitBlock.getY() == targetBlock.getBlockY()
+            if (targetBlock != null
+                    && hitBlock.getX() == targetBlock.getBlockX()
+                    && hitBlock.getY() == targetBlock.getBlockY()
                     && hitBlock.getZ() == targetBlock.getBlockZ()) return true;
             if (hitBlock.getType().isOccluding()) return false;
 
             Vector next = hit.getHitPosition().clone();
             boolean exitedBlock = false;
             for (int advance = 0; advance < 40; advance++) {
-                next.add(direction.clone().multiply(0.05));
+                next.add(advanceBy);
                 if ((int) Math.floor(next.getX()) != hitBlock.getX()
                         || (int) Math.floor(next.getY()) != hitBlock.getY()
                         || (int) Math.floor(next.getZ()) != hitBlock.getZ()) {
@@ -561,7 +583,8 @@ public final class CFlareAntiEsp implements Listener {
                 }
             }
             if (!exitedBlock) return false;
-            remaining = distance - next.distance(eye.toVector());
+
+            remaining = rayDistance - next.distance(eye.toVector());
             if (remaining <= 0.05) return true;
             from = next.toLocation(world);
         }
@@ -617,20 +640,15 @@ public final class CFlareAntiEsp implements Listener {
         }
     }
 
-    /** True if ANY of head, chest, or feet has an unobstructed non-opaque ray from viewer eye. */
+    /** True if ANY of head, chest, or feet has an unobstructed ray from the viewer eye. */
     private static boolean hasAnySightline(World world, Location eye, Player target) {
+        if (world == null || eye == null || target == null || !world.equals(eye.getWorld())
+                || !world.equals(target.getWorld())) return false;
         Location base = target.getLocation();
         double[] offsets = {1.62, 1.0, 0.25};
         for (double yOff : offsets) {
             Location point = new Location(world, base.getX(), base.getY() + yOff, base.getZ());
-            Vector delta = point.toVector().subtract(eye.toVector());
-            double dist = delta.length();
-            if (dist < 0.5) return true;
-            RayTraceResult hit = world.rayTraceBlocks(eye, delta.normalize(), dist - 0.15,
-                    FluidCollisionMode.NEVER, true);
-            if (hit == null || hit.getHitBlock() == null) return true;
-            Material m = hit.getHitBlock().getType();
-            if (!m.isOccluding()) return true; // glass, bars, fences, leaves, slabs, etc.
+            if (hasClearSightline(eye, point, null)) return true;
         }
         return false;
     }
@@ -669,16 +687,7 @@ public final class CFlareAntiEsp implements Listener {
         if (dist <= 1.25) return false;
         if (dist > MAX_INTERACT_DIST) return true;
 
-        RayTraceResult hit = player.getWorld().rayTraceBlocks(eye, delta.normalize(), dist - 0.1,
-                FluidCollisionMode.NEVER, true);
-        if (hit == null || hit.getHitBlock() == null) return false;
-        Block hitBlock = hit.getHitBlock();
-        if (hitBlock.getX() == target.getX()
-                && hitBlock.getY() == target.getY()
-                && hitBlock.getZ() == target.getZ()) {
-            return false;
-        }
-        return hitBlock.getType().isOccluding();
+        return !hasClearSightline(eye, center, target.getLocation());
     }
 
     private static boolean isSensitiveInteract(Material m) {

@@ -1,26 +1,68 @@
 package ac.grim.grimac.manager.shield;
 
 /**
- * Single authoritative check-family taxonomy shared across C-Flare Shield components (update 35).
- * <p>
- * Resolves the Update 34 audit finding where {@code ThreatShield.familyOf()} and
- * {@code ConfidenceEngine.classifyFamily()} maintained separate diverging mappings.
- * Pure Java, zero external dependencies, thread-safe (stateless).
+ * Single authoritative check-family taxonomy shared across C-Flare Shield components.
+ *
+ * <p>Families describe independent classes of evidence, not individual checks. Checks that
+ * observe the same underlying action stream deliberately share a family so they cannot inflate
+ * cross-family corroboration merely by producing several flags for one event.</p>
+ *
+ * <p>Unknown names fail closed: they may remain visible in ordinary check logs, but they do not
+ * participate in family corroboration until explicitly classified here.</p>
  */
 public final class CheckTaxonomy {
 
-    /** Independent cheat families; SPAM and UNKNOWN never corroborate cheat escalations. */
+    /** Independent evidence families; SPAM and UNKNOWN never corroborate cheat escalations. */
     public enum Family {
         AIM,
         TRIGGER,
         REACH_HITBOX,
         COMBAT_BEHAVIOR,
         MOVEMENT,
+        WORLD_INTERACTION,
+        PACKET_ORDER,
+        VEHICLE,
         PACKET_TIMING,
         EXPLOIT,
         SPAM,
         UNKNOWN
     }
+
+    // Shared immutable prefix tables avoid allocating varargs arrays on the flag-processing path.
+    private static final String[] EXPLOIT_PREFIXES = {
+            "Honeypot", "AimInvalid", "SlotInvalid", "InvalidPosition", "PingSpoof",
+            "BadPackets", "Crash", "Exploit", "InvalidInteract", "SelfInteract",
+            "ChatA", "ChatB", "ChatD"
+    };
+    private static final String[] SPAM_PREFIXES = {
+            "MessageFlood", "CloseFlood", "CreativeFlood", "ActionSpam"
+    };
+    private static final String[] PACKET_ORDER_PREFIXES = {
+            "PacketOrder", "TransactionOrder", "Post", "MultiActions"
+    };
+    private static final String[] WORLD_INTERACTION_PREFIXES = {
+            "Scaffold", "FastPlace", "MultiPlace", "PositionPlace", "InvalidPlace",
+            "RotationPlace", "DuplicateRotPlace", "FabricatedPlace", "AirLiquidPlace", "FarPlace",
+            "FastBreak", "RotationBreak", "NoSwingBreak", "PositionBreak", "InvalidBreak",
+            "MultiBreak", "FarBreak", "WrongBreak", "AirLiquidBreak"
+    };
+    private static final String[] TRIGGER_PREFIXES = {
+            "TriggerBot", "AutoClicker", "AttackTiming", "ClickEntropy", "AttackBurst",
+            "AttackRate", "SwingOrder", "NoSwing"
+    };
+    private static final String[] REACH_PREFIXES = {"Reach", "Hitboxes", "Backtrack"};
+    private static final String[] COMBAT_PREFIXES = {
+            "Mace", "SilentSwap", "CrystalAura", "AuraSwitch", "Critical", "KeepSprint",
+            "AntiKB", "Velocity", "Knockback", "ChestStealer", "AutoArmor", "AutoTotem",
+            "AntiExplosion", "FastStab", "MultiInteract"
+    };
+    private static final String[] MOVEMENT_PREFIXES = {
+            "Simulation", "GroundSpoof", "NoFall", "Blink", "Elytra", "Phase", "NoSlow",
+            "Baritone", "Sprint", "ChatC", "InventoryMove", "BlockBurst", "DigBurst"
+    };
+    private static final String[] PACKET_TIMING_PREFIXES = {
+            "PacketFlood", "ClickFlood", "HotbarSpam", "SwingFlood", "UseItemBurst"
+    };
 
     private CheckTaxonomy() {
     }
@@ -39,48 +81,67 @@ public final class CheckTaxonomy {
         if (name == null || name.isBlank()) {
             return Family.UNKNOWN;
         }
-        if (name.startsWith("MessageFlood") || name.startsWith("CloseFlood")
-                || name.startsWith("CreativeFlood") || name.startsWith("ActionSpam")) {
-            return Family.SPAM;
-        }
-        if (name.startsWith("Honeypot") || name.startsWith("AimInvalid")
-                || name.startsWith("SlotInvalid") || name.startsWith("InvalidPosition")
-                || name.startsWith("PingSpoof") || name.startsWith("BadPackets")) {
+
+        // Checks in this group protect protocol/server boundaries. They are not hard evidence
+        // by themselves unless isHardEvidence() explicitly says so.
+        if (startsWithAny(name, EXPLOIT_PREFIXES)) {
             return Family.EXPLOIT;
         }
+
+        if (startsWithAny(name, SPAM_PREFIXES)) {
+            return Family.SPAM;
+        }
+
+        // Packet ordering / conflicting action sequences are one evidence source even when
+        // separate checks describe inventory, swing, transaction, or movement packet order.
+        if (startsWithAny(name, PACKET_ORDER_PREFIXES)) {
+            return Family.PACKET_ORDER;
+        }
+
+        // Placement, scaffolding, and breaking checks all observe world-interaction behavior.
+        // Keeping them together avoids treating several checks on one block action as independent.
+        if (startsWithAny(name, WORLD_INTERACTION_PREFIXES)) {
+            return Family.WORLD_INTERACTION;
+        }
+
+        if (name.startsWith("Vehicle")) {
+            return Family.VEHICLE;
+        }
+
         if (name.startsWith("Aim")) {
             return Family.AIM;
         }
-        if (name.startsWith("TriggerBot") || name.startsWith("AutoClicker")
-                || name.startsWith("AttackTiming") || name.startsWith("ClickEntropy")
-                || name.startsWith("AttackBurst") || name.startsWith("AttackRate")
-                || name.startsWith("SwingOrder") || name.startsWith("NoSwing")) {
+
+        if (startsWithAny(name, TRIGGER_PREFIXES)) {
             return Family.TRIGGER;
         }
-        if (name.startsWith("Reach") || name.startsWith("Hitboxes") || name.startsWith("Backtrack")) {
+
+        if (startsWithAny(name, REACH_PREFIXES)) {
             return Family.REACH_HITBOX;
         }
-        if (name.startsWith("Mace") || name.startsWith("SilentSwap") || name.startsWith("CrystalAura")
-                || name.startsWith("AuraSwitch") || name.startsWith("Critical")
-                || name.startsWith("KeepSprint") || name.startsWith("AntiKB")
-                || name.startsWith("Velocity") || name.startsWith("Knockback")
-                || name.startsWith("ChestStealer") || name.startsWith("AutoArmor")
-                || name.startsWith("AutoTotem")) {
+
+        if (startsWithAny(name, COMBAT_PREFIXES)) {
             return Family.COMBAT_BEHAVIOR;
         }
-        if (name.startsWith("Simulation") || name.startsWith("GroundSpoof") || name.startsWith("NoFall")
-                || name.startsWith("Blink") || name.startsWith("Scaffold") || name.startsWith("FastPlace")
-                || name.startsWith("BlockBurst") || name.startsWith("DigBurst")
-                || name.startsWith("InventoryMove") || name.startsWith("MultiActions")
-                || name.contains("Timer")) {
+
+        if (startsWithAny(name, MOVEMENT_PREFIXES) || name.contains("Timer")) {
             return Family.MOVEMENT;
         }
-        if (name.startsWith("PacketFlood") || name.startsWith("ClickFlood")
-                || name.startsWith("HotbarSpam") || name.startsWith("SwingFlood")
-                || name.startsWith("UseItemBurst")) {
+
+        if (startsWithAny(name, PACKET_TIMING_PREFIXES)) {
             return Family.PACKET_TIMING;
         }
+
         return Family.UNKNOWN;
+    }
+
+    private static boolean startsWithAny(String name, String[] prefixes) {
+        for (String prefix : prefixes) {
+            if (name.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Returns {@code true} for physically impossible / trap-confirmed hard-evidence detectors. */
@@ -114,6 +175,7 @@ public final class CheckTaxonomy {
         if (name.startsWith("AttackTiming") || name.startsWith("ClickEntropy") || name.startsWith("AutoClicker")) {
             return "AutoClicker / TriggerBot";
         }
+        if (name.startsWith("NoSwingBreak")) return "NoSwing (World Interaction)";
         if (name.startsWith("SwingOrder") || name.startsWith("NoSwing")) return "Killaura (NoSwing)";
         if (name.startsWith("Hitboxes")) return "Hitboxes";
         if (name.startsWith("Reach")) return "Reach";
@@ -133,6 +195,16 @@ public final class CheckTaxonomy {
         if (name.startsWith("InventoryMove") || name.startsWith("MultiActions")) return "InventoryMove";
         if (name.startsWith("AutoTotem")) return "AutoTotem";
         if (name.startsWith("SlotInvalid") || name.startsWith("InvalidPosition")) return "Invalid Packets";
+        if (name.startsWith("Vehicle")) return "Vehicle Protocol";
+        if (name.startsWith("PacketOrder") || name.startsWith("TransactionOrder") || name.startsWith("Post")) {
+            return "Packet Order";
+        }
+        if (name.startsWith("Crash") || name.startsWith("Exploit") || name.startsWith("InvalidInteract")) {
+            return "Protocol Exploit";
+        }
+        if (name.startsWith("FastBreak") || name.endsWith("Break") || name.endsWith("Place")) {
+            return "World Interaction";
+        }
         return name;
     }
 }
