@@ -1,5 +1,6 @@
 package ac.grim.grimac.checks.impl.velocity;
 
+import ac.grim.grimac.checks.impl.timer.Timer;
 import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.api.storage.verbose.Verbose;
 import ac.grim.grimac.checks.Check;
@@ -214,6 +215,11 @@ public class KnockbackHandler extends Check implements PacketSendListener, PostP
                     if (!isNoSetbackPermission()) {
                         player.getSetbackTeleportUtil().executeViolationSetback();
                     }
+                } else if (isLagging()) {
+                    // No violation during lag, but knockback that was clearly not taken is still enforced
+                    if (player.likelyKB.offset >= immediate && !isNoSetbackPermission()) {
+                        player.getSetbackTeleportUtil().executeViolationSetback();
+                    }
                 } else {
                     boolean ignored = player.likelyKB.offset == Integer.MAX_VALUE;
                     if (flag(V.write(verbose()).bool(ignored).f64(player.likelyKB.offset))) { // This velocity was sent by the server.
@@ -228,6 +234,11 @@ public class KnockbackHandler extends Check implements PacketSendListener, PostP
                 threshold *= multiplier;
             }
         }
+    }
+
+    private boolean isLagging() {
+        Timer timer = player.checkManager.get(Timer.class);
+        return timer != null && timer.lagWindow().isLagging(System.nanoTime() / 1_000_000L);
     }
 
     public boolean shouldIgnoreForPrediction(VectorData data) {

@@ -1,5 +1,7 @@
 package ac.grim.grimac.checks.impl.timer;
 
+import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.manager.shield.ServerStallGuard;
 import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
@@ -23,6 +25,9 @@ public class Timer extends Check implements PrePredictionPacketReceiveListener {
     protected long clockDrift;
 
     protected boolean hasGottenMovementAfterTransaction = false;
+
+    // Read by Simulation and AntiKB too, to tell a bad connection from cheating
+    private final LagWindow lagWindow = new LagWindow();
 
     // Proof for this timer check
     // https://i.imgur.com/Hk2Wb6c.png
@@ -68,12 +73,17 @@ public class Timer extends Check implements PrePredictionPacketReceiveListener {
         hasGottenMovementAfterTransaction = true;
         timerBalanceRealTime += 50e6;
 
+        long monotonicMs = System.nanoTime() / 1_000_000L;
+        lagWindow.onTick(monotonicMs, player.getTransactionPing(),
+                ServerStallGuard.stalledRecently(monotonicMs)
+                        || GrimAPI.INSTANCE.getServerStall().hasStalledSince(System.nanoTime() - 1_000_000_000L));
+
         doCheck(event);
     }
 
     public void doCheck(final PacketReceiveEvent event) {
         if (timerBalanceRealTime > System.nanoTime()) {
-            if (flag()) {
+            if (!lagWindow.forgiveTick(System.nanoTime() / 1_000_000L) && flag()) {
                 // Cancel the packet
                 if (shouldModifyPackets()) {
                     event.setCancelled(true);
@@ -90,6 +100,10 @@ public class Timer extends Check implements PrePredictionPacketReceiveListener {
         }
 
         limitFallBehind();
+    }
+
+    public LagWindow lagWindow() {
+        return lagWindow;
     }
 
     protected void limitFallBehind() {

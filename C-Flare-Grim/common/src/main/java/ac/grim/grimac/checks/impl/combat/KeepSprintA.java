@@ -22,6 +22,12 @@ public class KeepSprintA extends Check implements PreViaPacketReceiveListener, P
     private double preAttackXZ = 0.0;
     private double lastXZ = 0.0;
     private double buffer = 0.0;
+    private long lastSwingNanos = 0L;
+    /**
+     * Vanilla only slows the attacker on a (nearly) fully charged sprint hit: spam clicks, and hits during
+     * the target's invulnerability, keep full speed legitimately. Only attacks after this pause are judged.
+     */
+    private static final long MIN_CHARGE_NANOS = 1_100_000_000L;
 
     public KeepSprintA(GrimPlayer player) {
         super(player);
@@ -29,10 +35,16 @@ public class KeepSprintA extends Check implements PreViaPacketReceiveListener, P
 
     @Override
     public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
+        // The swing follows its attack packet, so this is still the PREVIOUS click when an attack arrives.
+        if (event.getPacketType() == PacketType.Play.Client.ANIMATION) {
+            lastSwingNanos = System.nanoTime();
+            return;
+        }
         boolean attack = event.getPacketType() == PacketType.Play.Client.ATTACK
                 || (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY
                 && new WrapperPlayClientInteractEntity(event).getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK);
         if (!attack || player.disableGrim) return;
+        if (System.nanoTime() - lastSwingNanos < MIN_CHARGE_NANOS) return;
 
         if (player.isSprinting && lastXZ >= 0.24 && !player.inVehicle() && !player.isGliding && !player.isFlying) {
             attackedWhileSprinting = true;

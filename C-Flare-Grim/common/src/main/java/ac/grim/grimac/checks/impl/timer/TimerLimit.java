@@ -1,6 +1,7 @@
 package ac.grim.grimac.checks.impl.timer;
 
 import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.manager.shield.ServerStallGuard;
 import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.player.GrimPlayer;
@@ -23,7 +24,7 @@ public class TimerLimit extends Timer {
         // 1:1 with Timer minus cancelling the packet
         if (timerBalanceRealTime > System.nanoTime()) {
             // If timer check already flagged, don't flag.
-            if (!event.isCancelled()) {
+            if (!event.isCancelled() && !lagWindow().forgiveTick(System.nanoTime() / 1_000_000L)) {
                 if (flag() && shouldSetback()) {
                     player.getSetbackTeleportUtil().executeNonSimulatingSetback();
                 }
@@ -44,7 +45,8 @@ public class TimerLimit extends Timer {
         long now = System.nanoTime();
         // A server stall looks like player latency until the player answers a transaction sent after it
         if (limitAbuseOverPing != -1 && now - playerClock > limitAbuseOverPing
-                && !GrimAPI.INSTANCE.getServerStall().hasStalledSince(playerClock)) {
+                && !GrimAPI.INSTANCE.getServerStall().hasStalledSince(playerClock)
+                && !ServerStallGuard.stalledRecently(now / 1_000_000L)) {
             playerClock = now - limitAbuseOverPing;
         }
         timerBalanceRealTime = Math.max(timerBalanceRealTime, playerClock - clockDrift);

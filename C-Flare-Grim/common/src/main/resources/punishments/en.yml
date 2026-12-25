@@ -240,7 +240,7 @@ Punishments:
       - "1:1 [alert]"
       - "1:1 [log]"
       - "3:3 [webhook]"
-      - "6:0 cflare tempban %player% 12h KeepSprint detected (C-Flare)"
+      # Alert only: banned a legitimate player on 2026-12-25.
   AutoTotem:
     remove-violations-after: 300
     checks:

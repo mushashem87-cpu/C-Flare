@@ -297,6 +297,7 @@ config-version: 12
 # C-Flare Anti-ESP (hides distant players strictly behind solid opaque walls)
 anti-esp:
     enabled: true
+    hide-chests: true
 
 # C-Flare Anti-Freecam / GhostHand (blocks interacting/breaking through solid walls)
 anti-freecam:
@@ -319,6 +320,8 @@ debug-hologram:
 # but are forensic-only and cannot add risk score or authorize a Shield ban until QA passes.
 # If your existing config already defines shield.shadow-checks, merge these entries into that list.
 shield:
+    # Heuristic bans require three independent families by default.
+    min-families-for-ban: 3
     shadow-checks:
         - "AimAssist"
         - "TriggerBot"

@@ -51,7 +51,7 @@ public class ThreatShield extends GrimProcessor {
     private static final double DEFAULT_THRESHOLD = 45.0;
     private static final double DEFAULT_WINDOW_SECONDS = 300.0;
     private static final double DEFAULT_SINGLE_CAP = 0.6;
-    private static final int DEFAULT_MIN_FAMILIES = 2;
+    private static final int DEFAULT_MIN_FAMILIES = 3;
     private static final double DEFAULT_LAUNCHER_SCALE = 0.75;
 
     private static final double CORROBORATION_MULTIPLIER = 1.4;
@@ -143,10 +143,10 @@ public class ThreatShield extends GrimProcessor {
         String name = check.getCheckName();
         if (name == null || name.isBlank()) return;
 
-        // These two detectors are deliberately non-punitive in punishments/en.yml.
+        // These detectors are deliberately non-punitive in punishments/en.yml.
         // Do not let Shield's independent weighted-score escalation silently turn either
         // one into a ban source; retain their forensic evidence for staff review instead.
-        if (name.startsWith("Simulation") || name.equalsIgnoreCase("TimerLimit")) {
+        if (name.startsWith("Simulation") || name.equalsIgnoreCase("TimerLimit") || name.startsWith("KeepSprint")) {
             int ping = safePing();
             double bw = weightOf(name);
             confidence.recordFlag(name, bw, false, ping, now);
@@ -158,6 +158,19 @@ public class ThreatShield extends GrimProcessor {
         }
 
         boolean hard = isHardEvidence(name);
+        // Server stall (measured by the tick clock): packets queue up and arrive in one burst, so
+        // timing/aim/hitbox heuristics are unreliable. Keep the evidence, add no score, no ban.
+        long monotonicMs = System.nanoTime() / 1_000_000L;
+        boolean serverStalled = ServerStallGuard.stalledRecently(monotonicMs)
+                || GrimAPI.INSTANCE.getServerStall().hasStalledSince(System.nanoTime() - 8_000_000_000L);
+        if (!hard && serverStalled) {
+            int ping = safePing();
+            double bw = weightOf(name);
+            confidence.recordFlag(name, bw, false, ping, now);
+            mitigator.recordFlag(name, 0.0, false, ping, now);
+            publishReport(now);
+            return;
+        }
         double baseWeight = weightOf(name);
         double weight = baseWeight;
 

@@ -7,6 +7,7 @@ import ac.grim.grimac.api.storage.verbose.Verbose;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.impl.inventory.MenuGraceRegistry;
+import ac.grim.grimac.checks.impl.timer.Timer;
 import ac.grim.grimac.checks.type.PostPredictionListener;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
@@ -51,6 +52,15 @@ public class OffsetHandler extends Check implements PostPredictionListener {
         if (COMPLETE_CHANNEL.fire(player, this, offset)) return;
 
         if ((offset >= threshold || offset >= immediateSetbackThreshold)) {
+            // Lag: no violation, no alert. A big offset is still pulled back, so a lag switch gains nothing.
+            Timer timer = player.checkManager.get(Timer.class);
+            if (timer != null && timer.lagWindow().isLagging(System.nanoTime() / 1_000_000L)) {
+                giveOffsetLenienceNextTick(offset);
+                if (offset >= immediateSetbackThreshold && !isNoSetbackPermission()) {
+                    player.getSetbackTeleportUtil().executeViolationSetback();
+                }
+                return;
+            }
             advantageGained += offset;
             giveOffsetLenienceNextTick(offset);
 
