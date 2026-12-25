@@ -53,7 +53,7 @@ public class AimRounding extends Check implements RotationListener {
             return;
         }
 
-        AimCombat combat = player.checkManager.getPrePredictionCheck(AimCombat.class);
+        AimCombat combat = player.checkManager.get(AimCombat.class);
         if (combat == null || !combat.attackedWithin(1500L)) {
             scorer.push(0.0);
             return;
@@ -70,7 +70,7 @@ public class AimRounding extends Check implements RotationListener {
         double score = (roundedPitch && roundedDelta) ? 0.90 : 0.05;
 
         if (scorer.push(score)) {
-            flagAndAlert(String.format(Locale.US, "pitch=%.4f dp=%.4f ewma=%.2f",
+            flag(String.format(Locale.US, "pitch=%.4f dp=%.4f ewma=%.2f",
                     pitch, dp, scorer.ewma()));
         }
     }

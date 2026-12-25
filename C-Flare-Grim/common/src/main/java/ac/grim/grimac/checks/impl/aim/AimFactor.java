@@ -66,7 +66,7 @@ public class AimFactor extends Check implements RotationListener {
         first = second;
         second = delta;
 
-        AimCombat combat = player.checkManager.getPrePredictionCheck(AimCombat.class);
+        AimCombat combat = player.checkManager.get(AimCombat.class);
         if (combat == null || !combat.attackedWithin(1500L)) {
             scorer.push(0.0);
             return;
@@ -87,7 +87,7 @@ public class AimFactor extends Check implements RotationListener {
         }
 
         if (scorer.push(score) && !shape.isEmpty()) {
-            flagAndAlert(String.format(Locale.US, "shape=%s d=%.1f/%.1f/%.1f ewma=%.2f",
+            flag(String.format(Locale.US, "shape=%s d=%.1f/%.1f/%.1f ewma=%.2f",
                     shape, a, b, c, scorer.ewma()));
         }
     }

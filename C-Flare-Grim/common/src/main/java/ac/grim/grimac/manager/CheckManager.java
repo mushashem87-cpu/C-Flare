@@ -61,6 +61,7 @@ import ac.grim.grimac.checks.impl.aim.AimCombat;
 import ac.grim.grimac.checks.impl.aim.AimLinear;
 import ac.grim.grimac.checks.impl.aim.AimFactor;
 import ac.grim.grimac.checks.impl.aim.AimAssistZeroLag;
+import ac.grim.grimac.checks.impl.aim.AimQuantization;
 import ac.grim.grimac.checks.impl.aim.AimRounding;
 import ac.grim.grimac.checks.impl.aim.AimSmooth;
 import ac.grim.grimac.checks.impl.aim.AimSnap;
@@ -183,6 +184,7 @@ public class CheckManager implements BasicReloadable {
                 .put(AimSmooth.class, new AimSmooth(player))
                 .put(AimFactor.class, new AimFactor(player))
                 .put(AimRounding.class, new AimRounding(player))
+                .put(AimQuantization.class, new AimQuantization(player))
 
                 // badpackets
                 .put(BadPacketsA.class, new BadPacketsA(player))

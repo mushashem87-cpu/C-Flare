@@ -35,7 +35,7 @@ public final class AimAssistZeroLag extends Check implements PreViaPacketReceive
             if (!isEnabled()) return;
             if (AimExempt.isExempt(player)) { exemptTicks = 4; reset(); return; }
             if (exemptTicks > 0) { exemptTicks--; reset(); return; }
-            if (!player.checkManager.getPrePredictionCheck(AimCombat.class).attackedWithin(1500L)) {
+            if (!player.checkManager.get(AimCombat.class).attackedWithin(1500L)) {
                 scorer.push(0.0); resetWindowOnly(); return;
             }
             view.onFlying(new WrapperPlayClientPlayerFlying(event), player, System.currentTimeMillis());
@@ -57,7 +57,7 @@ public final class AimAssistZeroLag extends Check implements PreViaPacketReceive
             double fit = Math.max(0.0, 1.0 - Math.abs(slope - 1.0) / 1.5);
             double score = Math.max(0.0, corr) * fit;
             if (scorer.push(score) && corr > 0.88 && fit > 0.55) {
-                flagAndAlert(String.format(java.util.Locale.US, "sameTickCorr=%.2f fit=%.2f", corr, fit));
+                flag(String.format(java.util.Locale.US, "sameTickCorr=%.2f fit=%.2f", corr, fit));
             }
             return;
         }
