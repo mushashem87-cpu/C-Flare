@@ -205,8 +205,7 @@ public final class CFlareDebugHologram implements Listener {
         for (int s : snap.samples) {
             sb.append(' ').append(colorFor(s)).append(s).append('%');
         }
-        sb.append('
-');
+        sb.append("\n");
         sb.append("§7Last: §f").append(snap.lastCheck);
         if (snap.hard) {
             sb.append(" §c§l[HARD]");
