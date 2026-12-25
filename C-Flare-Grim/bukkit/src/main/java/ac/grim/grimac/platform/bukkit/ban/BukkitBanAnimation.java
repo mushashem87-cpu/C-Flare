@@ -33,6 +33,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
@@ -68,11 +69,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 10 high-impact, non-destructive cinematic ban animations inspired by MCPvP Ban Animation & BanAnimations:
- * - REAL PacketEvents Player NPC (EntityTypes.PLAYER) with signed CloudFlareiq skin & outer layers (0x7F)
- * - Giant falling/spinning ItemDisplay weapons (Mace, custom cflare:royal_greatsword, cflare:flare_scythe)
- * - Flying 3D ItemDisplay bone/shard/crystal bursts
- * - Temporary BlockDisplay structures (obsidian cage, ice prison, magma meteor, snap jaws) — ZERO world block edits
+ * 10 high-impact, non-destructive cinematic ban animations (~5.8s / 116 ticks):
+ * - Realistic player lift & ground-slam physics before climax
+ * - Temporary cracked ground-shell crater (18 tilted BlockDisplay plates matching the real ground block)
+ *   that erupts outward on impact, pulses on the strike, and disappears cleanly after the ban (ZERO world edits!)
+ * - REAL PacketEvents Player NPC (EntityTypes.PLAYER) with signed CloudFlareiq skin
+ *   (no EntityData index 17 for Minecraft 1.21.11 protocol compatibility!)
+ * - Custom weapons via reflection setItemModel (cflare:royal_greatsword, cflare:flare_scythe)
  * - ZERO ArmorStands, ZERO armor, ZERO ugly title/chat spam
  */
 public final class BukkitBanAnimation implements BanAnimationService, Listener {
@@ -88,6 +91,8 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         SNAP_TRAP,
         YIN_YANG
     }
+
+    private static final int TOTAL_TICKS = 128; // ~6.4 seconds APEX cinematic pacing
 
     private static final Set<UUID> ACTIVE = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, SessionCleanup> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
@@ -120,6 +125,26 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         float spin;
         Shard(ItemDisplay display, Vector velocity, float spin) {
             this.display = display; this.velocity = velocity; this.spin = spin;
+        }
+    }
+
+    private static final class CraterPlate {
+        final BlockDisplay display;
+        final Location targetLoc;
+        final float angle;
+        final float tiltRad;
+        final float width;
+        final float thickness;
+        final float depth;
+        CraterPlate(BlockDisplay display, Location targetLoc, float angle, float tiltRad,
+                    float width, float thickness, float depth) {
+            this.display = display;
+            this.targetLoc = targetLoc;
+            this.angle = angle;
+            this.tiltRad = tiltRad;
+            this.width = width;
+            this.thickness = thickness;
+            this.depth = depth;
         }
     }
 
@@ -188,16 +213,17 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         Location base = target.getLocation().clone();
         Location origin = new Location(world, base.getBlockX() + 0.5, base.getY(), base.getBlockZ() + 0.5, base.getYaw(), 0.0f);
 
+        BlockData groundData = resolveGroundBlock(world, origin);
         Vector forward = origin.getDirection().setY(0).normalize();
         if (forward.lengthSquared() < 0.01) forward = new Vector(0, 0, 1);
         final Vector dir = forward.clone();
         final Vector right = new Vector(-dir.getZ(), 0, dir.getX()).normalize();
 
-        Location portal = origin.clone().add(dir.clone().multiply(3.2));
+        Location portal = origin.clone().add(dir.clone().multiply(3.8));
         portal.setYaw(origin.getYaw() + 180.0f);
 
         target.setVelocity(new Vector(0, 0, 0));
-        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 95, 9, false, false, false));
+        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, TOTAL_TICKS + 40, 9, false, false, false));
 
         SessionCleanup session = new SessionCleanup();
         ACTIVE_SESSIONS.put(uuid, session);
@@ -210,7 +236,21 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
             private BlockDisplay meteorProp;
             private final List<BlockDisplay> props = new ArrayList<>();
             private final List<Shard> shards = new ArrayList<>();
+            private final List<CraterPlate> crater = new ArrayList<>();
+            private boolean craterSpawned;
             private boolean finished;
+
+            private void triggerCrater(double power, BlockData dataOverride) {
+                if (!craterSpawned) {
+                    craterSpawned = true;
+                    BlockData useData = dataOverride != null ? dataOverride : groundData;
+                    spawnCrater(world, origin, useData, crater, session);
+                    groundCrackParticles(world, origin, useData, 36, power);
+                } else {
+                    pulseCrater(crater, (float) power);
+                    groundCrackParticles(world, origin, dataOverride != null ? dataOverride : groundData, 24, power);
+                }
+            }
 
             @Override
             public void run() {
@@ -219,145 +259,192 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
                     finish(uuid, banScreen, false); finished = true; cancel(); return;
                 }
 
-                // Keep target locked in center during playback (unless void-rift lifts them smoothly)
-                if (tick < 56 && tick % 2 == 0 && scene != Scene.VOID_RIFT) {
-                    Location lock = origin.clone();
-                    lock.setYaw(origin.getYaw());
-                    lock.setPitch(scene == Scene.MACE_SMASH || scene == Scene.SWORD_FALL || scene == Scene.METEOR_CRASH ? -55f : 0f);
-                    target.teleport(lock);
-                    target.setVelocity(new Vector(0, 0, 0));
-                }
-
                 // Animate active flying shards (gravity + spin)
                 updateShards(shards);
 
                 switch (scene) {
                     case MACE_SMASH -> {
-                        if (tick == 2) {
-                            fallingProp = spawnItemDisplay(world, origin.clone().add(0, 13.0, 0), new ItemStack(Material.MACE), 3.4f, 180f);
+                        applyPlayerSlam(target, origin, tick, 2, 16, 20, 28, 2.6, -50f, 38f);
+                        if (tick == 28) {
+                            triggerCrater(1.1, null);
+                            world.playSound(origin, Sound.BLOCK_STONE_BREAK, 1.5f, 0.55f);
+                            world.playSound(origin, Sound.ENTITY_PLAYER_BIG_FALL, 1.3f, 0.7f);
+                        }
+                        if (tick == 30) {
+                            fallingProp = spawnItemDisplay(world, origin.clone().add(0, 15.0, 0), new ItemStack(Material.MACE), 3.6f, 180f);
                             session.add(fallingProp);
-                            world.playSound(origin, Sound.BLOCK_END_PORTAL_SPAWN, 0.7f, 0.8f);
+                            world.playSound(origin, Sound.BLOCK_END_PORTAL_SPAWN, 0.8f, 0.75f);
                         }
-                        if (fallingProp != null && tick >= 3 && tick <= 24) {
-                            double t = (tick - 3) / 21.0;
-                            double y = 13.0 * (1.0 - t * t);
-                            Location loc = origin.clone().add(0, Math.max(0.8, y), 0);
+                        if (fallingProp != null && tick >= 31 && tick <= 56) {
+                            double t = (tick - 31) / 25.0;
+                            double y = 15.0 * (1.0 - t * t);
+                            Location loc = origin.clone().add(0, Math.max(0.85, y), 0);
                             fallingProp.teleport(loc);
-                            setTransform(fallingProp, 3.4f, (float) (t * Math.PI * 1.1), 0f, 0f, 1f);
-                            world.spawnParticle(Particle.CLOUD, loc, 4, 0.35, 0.25, 0.35, 0.02);
-                            if (tick % 4 == 0) world.playSound(loc, Sound.ENTITY_PHANTOM_FLAP, 0.6f, 0.55f);
+                            setTransform(fallingProp, 3.6f, (float) (t * Math.PI * 1.35), 0f, 0f, 1f);
+                            world.spawnParticle(Particle.CLOUD, loc, 5, 0.35, 0.25, 0.35, 0.02);
+                            if (tick % 4 == 0) world.playSound(loc, Sound.ENTITY_PHANTOM_FLAP, 0.65f, 0.5f);
                         }
-                        if (tick == 25) {
-                            impactShockwave(world, origin, GOLD, CRIMSON, 3.2);
-                            world.playSound(origin, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.8f, 0.72f);
-                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.8f);
-                            spawnShardBurst(world, origin.clone().add(0, 0.8, 0), Material.BONE, 18, 0.65f, shards, session);
+                        if (tick == 57) {
+                            triggerCrater(1.45, null);
+                            impactShockwave(world, origin, GOLD, CRIMSON, 3.8);
+                            world.playSound(origin, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 2.0f, 0.68f);
+                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.4f, 0.72f);
+                            spawnShardBurst(world, origin.clone().add(0, 0.8, 0), Material.BONE, 22, 0.65f, shards, session);
                             if (fallingProp != null) fallingProp.remove();
+                        }
+                        if (tick > 57 && tick % 6 == 0) {
+                            ring(world, origin.clone().add(0, 0.12, 0), tick, 2.8, GOLD, CRIMSON, 20);
                         }
                     }
 
                     case SWORD_FALL -> {
-                        if (tick == 2) {
-                            fallingProp = spawnItemDisplay(world, origin.clone().add(0, 14.0, 0), customWeapon("royal_greatsword"), 4.2f, 225f);
+                        applyPlayerSlam(target, origin, tick, 2, 14, 18, 26, 2.4, -55f, 32f);
+                        if (tick == 26) {
+                            triggerCrater(1.05, null);
+                            world.playSound(origin, Sound.BLOCK_BASALT_BREAK, 1.4f, 0.55f);
+                        }
+                        if (tick == 24) {
+                            fallingProp = spawnItemDisplay(world, origin.clone().add(0, 16.0, 0), customWeapon("royal_greatsword"), 4.6f, 225f);
                             session.add(fallingProp);
-                            world.playSound(origin, Sound.ITEM_TRIDENT_THROW, 1.1f, 0.5f);
+                            world.playSound(origin, Sound.ITEM_TRIDENT_THROW, 1.2f, 0.45f);
                         }
-                        if (fallingProp != null && tick >= 3 && tick <= 22) {
-                            double t = (tick - 3) / 19.0;
-                            double y = 14.0 * (1.0 - t * t * t);
-                            Location loc = origin.clone().add(0, Math.max(1.2, y), 0);
+                        if (fallingProp != null && tick >= 25 && tick <= 50) {
+                            double t = (tick - 25) / 25.0;
+                            double y = 16.0 * (1.0 - t * t * t);
+                            Location loc = origin.clone().add(0, Math.max(1.25, y), 0);
                             fallingProp.teleport(loc);
-                            world.spawnParticle(Particle.DUST, loc, 6, 0.25, 0.45, 0.25, 0, GOLD);
-                            world.spawnParticle(Particle.DUST, loc, 5, 0.2, 0.35, 0.2, 0, CRIMSON);
+                            world.spawnParticle(Particle.DUST, loc, 6, 0.28, 0.45, 0.28, 0, GOLD);
+                            world.spawnParticle(Particle.DUST, loc, 5, 0.22, 0.35, 0.22, 0, CRIMSON);
                         }
-                        if (tick == 23) {
-                            impactShockwave(world, origin, CRIMSON, GOLD, 3.6);
+                        if (tick == 51) {
+                            triggerCrater(1.5, null);
+                            impactShockwave(world, origin, CRIMSON, GOLD, 4.0);
                             world.strikeLightningEffect(origin);
-                            world.playSound(origin, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.6f, 0.6f);
-                            world.playSound(origin, Sound.BLOCK_ANVIL_LAND, 1.4f, 0.6f);
-                            spawnShardBurst(world, origin.clone().add(0, 0.9, 0), Material.AMETHYST_SHARD, 16, 0.55f, shards, session);
-                            // Keep blade plunged in ground until end!
+                            world.playSound(origin, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.8f, 0.55f);
+                            world.playSound(origin, Sound.BLOCK_ANVIL_LAND, 1.6f, 0.55f);
+                            spawnShardBurst(world, origin.clone().add(0, 0.9, 0), Material.AMETHYST_SHARD, 20, 0.58f, shards, session);
+                        }
+                        if (tick > 51 && tick % 5 == 0) {
+                            world.spawnParticle(Particle.DUST, origin.clone().add(0, 1.5, 0), 8, 0.45, 0.85, 0.45, 0, GOLD);
+                            world.spawnParticle(Particle.END_ROD, origin.clone().add(0, 1.2, 0), 2, 0.3, 0.6, 0.3, 0.02);
                         }
                     }
 
                     case PORTAL_RIFT -> {
-                        if (tick >= 2 && tick <= 60) {
-                            verticalPortalRing(world, portal.clone().add(0, 1.15, 0), tick, 1.4, GOLD, VOID, 22);
-                            world.spawnParticle(Particle.REVERSE_PORTAL, portal.clone().add(0, 1.1, 0), 8, 0.35, 0.85, 0.35, 0.08);
+                        applyPlayerSlam(target, origin, tick, 4, 18, 22, 32, 2.5, -30f, 18f);
+                        if (tick == 32) {
+                            triggerCrater(1.15, null);
+                            world.playSound(origin, Sound.ENTITY_PLAYER_BIG_FALL, 1.4f, 0.65f);
+                            world.playSound(origin, Sound.BLOCK_STONE_BREAK, 1.6f, 0.5f);
                         }
-                        if (tick == 12) {
+                        if (tick >= 2 && tick <= 106) {
+                            verticalPortalRing(world, portal.clone().add(0, 1.2, 0), tick, 1.55, GOLD, VOID, 24);
+                            world.spawnParticle(Particle.REVERSE_PORTAL, portal.clone().add(0, 1.15, 0), 9, 0.38, 0.9, 0.38, 0.08);
+                        }
+                        if (tick == 24) {
                             session.npc = spawnOwnerNpc(viewers, ownerName, portal, "royal_greatsword");
-                            world.playSound(portal, Sound.ENTITY_WITHER_SPAWN, 0.8f, 0.9f);
+                            world.playSound(portal, Sound.ENTITY_WITHER_SPAWN, 0.85f, 0.85f);
                         }
-                        if (session.npc != null && tick >= 13 && tick <= 36) {
-                            double p = 1.0 - Math.pow(1.0 - (tick - 13) / 23.0, 2.0);
-                            Location step = origin.clone().add(dir.clone().multiply(3.2 - p * 2.25));
+                        if (session.npc != null && tick >= 25 && tick <= 62) {
+                            double p = 1.0 - Math.pow(1.0 - (tick - 25) / 37.0, 2.2);
+                            Location step = origin.clone().add(dir.clone().multiply(3.8 - p * 2.65));
                             moveNpc(session.npc, step.getX(), step.getY(), step.getZ(), origin.getYaw() + 180f, 0f);
                             if (tick % 2 == 0) world.spawnParticle(Particle.DUST, step.clone().add(0, 1.0, 0), 4, 0.22, 0.45, 0.22, 0, GOLD);
                         }
-                        if (tick == 40) {
+                        if (tick == 74) {
                             if (session.npc != null) swingNpc(session.npc);
-                            impactShockwave(world, origin, CRIMSON, GOLD, 3.0);
+                            triggerCrater(1.45, null);
+                            impactShockwave(world, origin, CRIMSON, GOLD, 3.6);
                             energyArc(world, origin.clone().add(0, 1.15, 0), dir, right, 0, CRIMSON);
                             world.strikeLightningEffect(origin);
-                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.REDSTONE, 14, 0.45f, shards, session);
+                            world.playSound(origin, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.8f, 0.5f);
+                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.REDSTONE, 18, 0.48f, shards, session);
                         }
-                        if (tick >= 41 && tick <= 49) {
-                            energyArc(world, origin.clone().add(0, 1.15, 0), dir, right, tick - 40, CRIMSON);
+                        if (tick >= 75 && tick <= 86) {
+                            energyArc(world, origin.clone().add(0, 1.15, 0), dir, right, tick - 74, CRIMSON);
                         }
                     }
 
                     case VOID_RIFT -> {
-                        ring(world, origin.clone().add(0, 0.1, 0), tick, 1.9, PURPLE, OBSIDIAN, 24);
-                        if (tick == 8) {
+                        ring(world, origin.clone().add(0, 0.1, 0), tick, 2.1, PURPLE, OBSIDIAN, 24);
+                        if (tick == 10) {
                             session.npc = spawnOwnerNpc(viewers, ownerName, portal, "flare_scythe");
-                            world.playSound(origin, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.9f, 0.55f);
+                            world.playSound(origin, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 1.0f, 0.5f);
                         }
-                        if (tick >= 10 && tick <= 36) {
-                            Location lift = origin.clone().add(0, (tick - 10) * 0.085, 0);
-                            target.teleport(lift);
+                        if (tick >= 12 && tick <= 56) {
+                            double p = (tick - 12) / 44.0;
+                            Location lift = origin.clone().add(0, Math.sin(p * Math.PI * 0.5) * 3.1, 0);
+                            lockPlayer(target, lift, origin.getYaw(), -25f);
                             world.spawnParticle(Particle.REVERSE_PORTAL, lift, 6, 0.45, 0.4, 0.45, 0.06);
+                        } else if (tick >= 57 && tick <= 68) {
+                            // Suspend menacingly at peak
+                            Location peak = origin.clone().add(0, 3.1, 0);
+                            lockPlayer(target, peak, origin.getYaw(), 10f);
+                        } else if (tick >= 69 && tick <= 78) {
+                            // Slam straight down into the earth!
+                            double t = (tick - 69) / 9.0;
+                            Location drop = origin.clone().add(0, 3.1 * (1.0 - t * t), 0);
+                            lockPlayer(target, drop, origin.getYaw(), 45f);
+                        } else {
+                            lockPlayer(target, origin, origin.getYaw(), 25f);
                         }
-                        if (session.npc != null && tick >= 12 && tick <= 34) {
-                            double p = (tick - 12) / 22.0;
-                            Location step = origin.clone().add(dir.clone().multiply(3.2 - p * 2.1)).add(0, p * 1.4, 0);
+                        if (session.npc != null && tick >= 14 && tick <= 58) {
+                            double p = (tick - 14) / 44.0;
+                            Location step = origin.clone().add(dir.clone().multiply(3.8 - p * 2.5)).add(0, Math.sin(p * Math.PI * 0.5) * 1.9, 0);
                             moveNpc(session.npc, step.getX(), step.getY(), step.getZ(), origin.getYaw() + 180f, 0f);
                         }
-                        if (tick == 38) {
+                        if (tick == 68) {
                             if (session.npc != null) swingNpc(session.npc);
-                            impactShockwave(world, origin.clone().add(0, 1.8, 0), PURPLE, GOLD, 3.4);
-                            energyArc(world, origin.clone().add(0, 1.9, 0), dir, right, 0, PURPLE);
-                            world.playSound(origin, Sound.ENTITY_WARDEN_SONIC_BOOM, 1.2f, 0.8f);
-                            spawnShardBurst(world, origin.clone().add(0, 1.8, 0), Material.AMETHYST_SHARD, 18, 0.5f, shards, session);
+                            energyArc(world, origin.clone().add(0, 2.8, 0), dir, right, 0, PURPLE);
+                            world.playSound(origin, Sound.ENTITY_WARDEN_SONIC_BOOM, 1.3f, 0.78f);
+                        }
+                        if (tick == 78) {
+                            triggerCrater(1.55, null);
+                            impactShockwave(world, origin, PURPLE, GOLD, 4.1);
+                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.5f, 0.6f);
+                            world.playSound(origin, Sound.BLOCK_STONE_BREAK, 1.6f, 0.45f);
+                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.AMETHYST_SHARD, 22, 0.52f, shards, session);
                         }
                     }
 
                     case METEOR_CRASH -> {
-                        if (tick == 2) {
-                            meteorProp = spawnBlockDisplay(world, origin.clone().add(5, 16, 5), Material.MAGMA_BLOCK.createBlockData(), 2.2f);
-                            session.add(meteorProp);
-                            world.playSound(origin, Sound.ENTITY_BLAZE_SHOOT, 1.2f, 0.5f);
+                        applyPlayerSlam(target, origin, tick, 2, 16, 20, 28, 2.4, -45f, 35f);
+                        if (tick == 28) {
+                            triggerCrater(0.95, null);
+                            world.playSound(origin, Sound.BLOCK_STONE_BREAK, 1.3f, 0.6f);
                         }
-                        if (meteorProp != null && tick >= 3 && tick <= 26) {
-                            double t = (tick - 3) / 23.0;
-                            Location loc = origin.clone().add(5 * (1 - t), 16 * (1 - t * t), 5 * (1 - t));
+                        if (tick == 12) {
+                            meteorProp = spawnBlockDisplay(world, origin.clone().add(7, 20, 7), Material.MAGMA_BLOCK.createBlockData(), 2.5f);
+                            session.add(meteorProp);
+                            world.playSound(origin, Sound.ENTITY_BLAZE_SHOOT, 1.3f, 0.45f);
+                        }
+                        if (meteorProp != null && tick >= 13 && tick <= 56) {
+                            double t = (tick - 13) / 43.0;
+                            Location loc = origin.clone().add(7 * (1 - t), 20 * (1 - t * t), 7 * (1 - t));
                             meteorProp.teleport(loc);
-                            world.spawnParticle(Particle.FLAME, loc, 14, 0.6, 0.6, 0.6, 0.05);
+                            world.spawnParticle(Particle.FLAME, loc, 14, 0.65, 0.65, 0.65, 0.05);
                             world.spawnParticle(Particle.LAVA, loc, 4, 0.4, 0.4, 0.4, 0);
                         }
-                        if (tick == 27) {
+                        if (tick == 57) {
                             if (meteorProp != null) meteorProp.remove();
+                            triggerCrater(1.6, Material.MAGMA_BLOCK.createBlockData());
                             world.spawnParticle(Particle.EXPLOSION_EMITTER, origin, 2, 0.3, 0.3, 0.3, 0);
-                            impactShockwave(world, origin, CRIMSON, GOLD, 4.2);
-                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.8f, 0.55f);
-                            spawnShardBurst(world, origin.clone().add(0, 0.6, 0), Material.MAGMA_BLOCK, 16, 0.42f, shards, session);
+                            impactShockwave(world, origin, CRIMSON, GOLD, 4.5);
+                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 2.0f, 0.5f);
+                            spawnShardBurst(world, origin.clone().add(0, 0.6, 0), Material.MAGMA_BLOCK, 20, 0.44f, shards, session);
+                        }
+                        if (tick > 57 && tick % 5 == 0) {
+                            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, origin.clone().add(0, 0.3, 0), 6, 1.2, 0.3, 1.2, 0.02);
+                            world.spawnParticle(Particle.FLAME, origin.clone().add(0, 0.4, 0), 5, 1.0, 0.2, 1.0, 0.02);
                         }
                     }
 
                     case LIGHTNING_STORM -> {
-                        if (tick >= 4 && tick <= 48 && tick % 6 == 0) {
-                            int wave = tick / 6;
-                            double r = Math.max(0.4, 3.8 - wave * 0.45);
+                        applyPlayerSlam(target, origin, tick, 4, 18, 22, 30, 2.3, -25f, 30f);
+                        if (tick == 30) triggerCrater(1.0, null);
+                        if (tick >= 8 && tick <= 78 && tick % 7 == 0) {
+                            int wave = tick / 7;
+                            double r = Math.max(0.45, 4.2 - wave * 0.36);
                             for (int i = 0; i < 3; i++) {
                                 double a = tick * 0.7 + i * (Math.PI * 2 / 3.0);
                                 Location s = origin.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r);
@@ -365,109 +452,132 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
                                 world.spawnParticle(Particle.ELECTRIC_SPARK, s.clone().add(0, 1, 0), 18, 0.4, 1.0, 0.4, 0.12);
                             }
                         }
-                        if (tick == 50) {
+                        if (tick == 82) {
+                            triggerCrater(1.5, null);
                             world.strikeLightningEffect(origin);
-                            impactShockwave(world, origin, WHITE, GOLD, 3.8);
-                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.QUARTZ, 16, 0.4f, shards, session);
+                            impactShockwave(world, origin, WHITE, GOLD, 4.2);
+                            world.playSound(origin, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 2.0f, 0.65f);
+                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.QUARTZ, 20, 0.42f, shards, session);
                         }
                     }
 
                     case CAGE_TRAP -> {
-                        if (tick == 2) {
+                        applyPlayerSlam(target, origin, tick, 2, 14, 17, 24, 2.1, -20f, 25f);
+                        if (tick == 24) {
+                            triggerCrater(1.0, null);
+                            world.playSound(origin, Sound.BLOCK_STONE_BREAK, 1.3f, 0.6f);
+                        }
+                        if (tick == 26) {
                             BlockData iron = Material.IRON_BARS.createBlockData();
                             BlockData obs = Material.OBSIDIAN.createBlockData();
                             for (int i = 0; i < 8; i++) {
                                 double a = i * (Math.PI / 4.0);
-                                BlockDisplay b = spawnBlockDisplay(world, origin.clone().add(Math.cos(a) * 1.35, 9.0, Math.sin(a) * 1.35),
-                                        i % 2 == 0 ? iron : obs, 0.75f);
+                                BlockDisplay b = spawnBlockDisplay(world, origin.clone().add(Math.cos(a) * 1.4, 11.0, Math.sin(a) * 1.4),
+                                        i % 2 == 0 ? iron : obs, 0.85f);
                                 props.add(b); session.add(b);
                             }
-                            world.playSound(origin, Sound.BLOCK_IRON_DOOR_CLOSE, 1.2f, 0.55f);
+                            world.playSound(origin, Sound.BLOCK_IRON_DOOR_CLOSE, 1.3f, 0.5f);
                         }
-                        if (tick >= 3 && tick <= 18) {
-                            double t = (tick - 3) / 15.0;
-                            double y = 9.0 * (1 - t * t);
+                        if (tick >= 27 && tick <= 48) {
+                            double t = (tick - 27) / 21.0;
+                            double y = 11.0 * (1 - t * t);
                             for (int i = 0; i < props.size(); i++) {
                                 double a = i * (Math.PI / 4.0);
-                                props.get(i).teleport(origin.clone().add(Math.cos(a) * 1.35, y, Math.sin(a) * 1.35));
+                                props.get(i).teleport(origin.clone().add(Math.cos(a) * 1.4, y, Math.sin(a) * 1.4));
                             }
                         }
-                        if (tick == 19) {
-                            world.playSound(origin, Sound.BLOCK_ANVIL_LAND, 1.5f, 0.65f);
-                            impactShockwave(world, origin, CRIMSON, OBSIDIAN, 2.5);
+                        if (tick == 49) {
+                            world.playSound(origin, Sound.BLOCK_ANVIL_LAND, 1.7f, 0.6f);
+                            impactShockwave(world, origin, CRIMSON, OBSIDIAN, 2.8);
+                            triggerCrater(1.2, null);
                         }
-                        if (tick == 40) {
-                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.3f, 0.8f);
-                            impactShockwave(world, origin, GOLD, CRIMSON, 3.3);
+                        if (tick == 78) {
+                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.5f, 0.72f);
+                            impactShockwave(world, origin, GOLD, CRIMSON, 3.8);
+                            triggerCrater(1.45, null);
                             for (BlockDisplay b : props) b.remove();
                             props.clear();
-                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.IRON_INGOT, 16, 0.45f, shards, session);
+                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.IRON_INGOT, 20, 0.45f, shards, session);
                         }
                     }
 
                     case FREEZE_SHATTER -> {
-                        if (tick == 4) {
+                        applyPlayerSlam(target, origin, tick, 2, 12, 15, 22, 1.9, -15f, 20f);
+                        if (tick == 22) {
+                            triggerCrater(1.05, Material.BLUE_ICE.createBlockData());
+                            world.playSound(origin, Sound.BLOCK_GLASS_PLACE, 1.5f, 0.55f);
+                        }
+                        if (tick == 24) {
                             BlockData ice = Material.BLUE_ICE.createBlockData();
                             for (int y = 0; y < 3; y++) {
-                                BlockDisplay b = spawnBlockDisplay(world, origin.clone().add(-0.6, y * 0.9, -0.6), ice, 1.25f);
+                                BlockDisplay b = spawnBlockDisplay(world, origin.clone().add(-0.62, y * 0.92, -0.62), ice, 1.28f);
                                 props.add(b); session.add(b);
                             }
-                            world.playSound(origin, Sound.BLOCK_GLASS_PLACE, 1.3f, 0.6f);
-                            world.playSound(origin, Sound.ENTITY_PLAYER_HURT_FREEZE, 1.2f, 0.8f);
+                            world.playSound(origin, Sound.ENTITY_PLAYER_HURT_FREEZE, 1.4f, 0.7f);
                         }
-                        if (tick >= 6 && tick <= 34 && tick % 3 == 0) {
+                        if (tick >= 26 && tick <= 74 && tick % 3 == 0) {
                             world.spawnParticle(Particle.DUST, origin.clone().add(0, 1.2, 0), 10, 0.75, 0.95, 0.75, 0, ICE);
                         }
-                        if (tick == 36) {
+                        if (tick == 76) {
                             for (BlockDisplay b : props) b.remove();
                             props.clear();
-                            world.playSound(origin, Sound.BLOCK_GLASS_BREAK, 1.8f, 0.75f);
-                            impactShockwave(world, origin, ICE, WHITE, 3.4);
-                            spawnShardBurst(world, origin.clone().add(0, 1.1, 0), Material.PACKED_ICE, 20, 0.45f, shards, session);
+                            triggerCrater(1.5, Material.BLUE_ICE.createBlockData());
+                            world.playSound(origin, Sound.BLOCK_GLASS_BREAK, 2.0f, 0.7f);
+                            impactShockwave(world, origin, ICE, WHITE, 3.8);
+                            spawnShardBurst(world, origin.clone().add(0, 1.1, 0), Material.PACKED_ICE, 24, 0.46f, shards, session);
                         }
                     }
 
                     case SNAP_TRAP -> {
-                        if (tick == 2) {
-                            BlockData obs = Material.NETHERITE_BLOCK.createBlockData();
-                            BlockDisplay left = spawnBlockDisplay(world, origin.clone().add(right.clone().multiply(-3.5)).add(0, 0.4, 0), obs, 1.8f);
-                            BlockDisplay rt = spawnBlockDisplay(world, origin.clone().add(right.clone().multiply(3.5)).add(0, 0.4, 0), obs, 1.8f);
-                            props.add(left); props.add(rt); session.add(left); session.add(rt);
-                            world.playSound(origin, Sound.ENTITY_EVOKER_PREPARE_ATTACK, 1.2f, 0.6f);
+                        applyPlayerSlam(target, origin, tick, 2, 14, 18, 26, 2.3, -25f, 28f);
+                        if (tick == 26) {
+                            triggerCrater(1.1, null);
+                            world.playSound(origin, Sound.BLOCK_STONE_BREAK, 1.4f, 0.55f);
                         }
-                        if (props.size() == 2 && tick >= 12 && tick <= 26) {
-                            double t = (tick - 12) / 14.0;
-                            double d = 3.5 * (1.0 - t * t);
+                        if (tick == 30) {
+                            BlockData obs = Material.NETHERITE_BLOCK.createBlockData();
+                            BlockDisplay left = spawnBlockDisplay(world, origin.clone().add(right.clone().multiply(-4.2)).add(0, 0.4, 0), obs, 1.9f);
+                            BlockDisplay rt = spawnBlockDisplay(world, origin.clone().add(right.clone().multiply(4.2)).add(0, 0.4, 0), obs, 1.9f);
+                            props.add(left); props.add(rt); session.add(left); session.add(rt);
+                            world.playSound(origin, Sound.ENTITY_EVOKER_PREPARE_ATTACK, 1.3f, 0.55f);
+                        }
+                        if (props.size() == 2 && tick >= 44 && tick <= 66) {
+                            double t = (tick - 44) / 22.0;
+                            double d = 4.2 * (1.0 - t * t);
                             props.get(0).teleport(origin.clone().add(right.clone().multiply(-Math.max(0.55, d))).add(0, 0.4, 0));
                             props.get(1).teleport(origin.clone().add(right.clone().multiply(Math.max(0.55, d))).add(0, 0.4, 0));
                         }
-                        if (tick == 27) {
-                            world.playSound(origin, Sound.BLOCK_ANVIL_LAND, 1.8f, 0.5f);
-                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.7f);
-                            impactShockwave(world, origin, CRIMSON, GOLD, 3.2);
-                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.GOLD_NUGGET, 16, 0.45f, shards, session);
+                        if (tick == 67) {
+                            triggerCrater(1.5, null);
+                            world.playSound(origin, Sound.BLOCK_ANVIL_LAND, 2.0f, 0.48f);
+                            world.playSound(origin, Sound.ENTITY_GENERIC_EXPLODE, 1.4f, 0.65f);
+                            impactShockwave(world, origin, CRIMSON, GOLD, 3.8);
+                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.GOLD_NUGGET, 20, 0.45f, shards, session);
                         }
                     }
 
                     case YIN_YANG -> {
-                        double radius = Math.max(0.45, 2.8 - tick * 0.055);
-                        double a = tick * 0.28;
-                        Location p1 = origin.clone().add(Math.cos(a) * radius, 0.25 + Math.sin(a * 2) * 0.6, Math.sin(a) * radius);
-                        Location p2 = origin.clone().add(-Math.cos(a) * radius, 0.25 - Math.sin(a * 2) * 0.6, -Math.sin(a) * radius);
+                        applyPlayerSlam(target, origin, tick, 4, 20, 24, 34, 2.5, -20f, 25f);
+                        if (tick == 34) triggerCrater(1.05, null);
+                        double radius = Math.max(0.45, 3.2 - tick * 0.035);
+                        double a = tick * 0.25;
+                        Location p1 = origin.clone().add(Math.cos(a) * radius, 0.3 + Math.sin(a * 2) * 0.65, Math.sin(a) * radius);
+                        Location p2 = origin.clone().add(-Math.cos(a) * radius, 0.3 - Math.sin(a * 2) * 0.65, -Math.sin(a) * radius);
                         world.spawnParticle(Particle.DUST, p1, 6, 0.1, 0.1, 0.1, 0, WHITE);
                         world.spawnParticle(Particle.DUST, p2, 6, 0.1, 0.1, 0.1, 0, OBSIDIAN);
                         world.spawnParticle(Particle.END_ROD, p1, 1, 0, 0, 0, 0);
                         world.spawnParticle(Particle.SMOKE, p2, 2, 0.05, 0.05, 0.05, 0.01);
-                        if (tick == 40) {
-                            impactShockwave(world, origin, WHITE, GOLD, 3.8);
+                        if (tick == 78) {
+                            triggerCrater(1.5, null);
+                            impactShockwave(world, origin, WHITE, GOLD, 4.2);
                             world.strikeLightningEffect(origin);
-                            world.playSound(origin, Sound.BLOCK_BEACON_POWER_SELECT, 1.6f, 0.55f);
-                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.BONE, 14, 0.55f, shards, session);
+                            world.playSound(origin, Sound.BLOCK_BEACON_POWER_SELECT, 1.8f, 0.5f);
+                            spawnShardBurst(world, origin.clone().add(0, 1.0, 0), Material.BONE, 18, 0.55f, shards, session);
                         }
                     }
                 }
 
-                if (tick >= 62) {
+                if (tick >= TOTAL_TICKS) {
                     finish(uuid, banScreen, kickAfter);
                     finished = true;
                     cancel();
@@ -479,11 +589,144 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         session.task = task;
     }
 
+    /** Realistic lift -> brief hang-time -> fast slam down to ground. */
+    private static void applyPlayerSlam(Player target, Location origin, int tick,
+                                        int liftStart, int liftEnd, int hangEnd, int slamEnd,
+                                        double height, float liftPitch, float slamPitch) {
+        if (tick < liftStart) {
+            lockPlayer(target, origin, origin.getYaw(), 0f);
+        } else if (tick <= liftEnd) {
+            double p = (tick - liftStart) / (double) Math.max(1, liftEnd - liftStart);
+            double ease = 1.0 - Math.pow(1.0 - p, 2.2);
+            float yaw = origin.getYaw() + (float) (Math.sin(p * Math.PI) * 3.0);
+            lockPlayer(target, origin.clone().add(0, height * ease, 0), yaw, liftPitch);
+        } else if (tick <= hangEnd) {
+            float yaw = origin.getYaw() + (float) Math.sin((tick - liftEnd) * 0.42) * 1.1f;
+            Location peak = origin.clone().add(0, height, 0);
+            lockPlayer(target, peak, yaw, liftPitch * 0.4f);
+            double a = tick * 0.65;
+            Location orbit = peak.clone().add(Math.cos(a) * 1.15, 0.25, Math.sin(a) * 1.15);
+            target.getWorld().spawnParticle(Particle.DUST, orbit, 4, 0.06, 0.08, 0.06, 0, GOLD);
+            target.getWorld().spawnParticle(Particle.END_ROD, orbit, 1, 0, 0, 0, 0);
+        } else if (tick <= slamEnd) {
+            double t = (tick - hangEnd) / (double) Math.max(1, slamEnd - hangEnd);
+            double y = height * (1.0 - t * t);
+            float yaw = origin.getYaw() + (float) (Math.sin(t * Math.PI) * 5.0);
+            float pitch = slamPitch + (float) (Math.sin(t * Math.PI) * 4.0);
+            lockPlayer(target, origin.clone().add(0, Math.max(0.0, y), 0), yaw, pitch);
+        } else {
+            // A short, damped impact recoil sells the landing without ever releasing control.
+            // The player is then held exactly at the crater centre for the remaining climax.
+            int recoilTick = tick - slamEnd;
+            if (recoilTick <= 8) {
+                double fade = 1.0 - recoilTick / 9.0;
+                double shakeX = Math.sin(recoilTick * 2.35) * 0.028 * fade;
+                double shakeZ = Math.cos(recoilTick * 1.85) * 0.022 * fade;
+                float yaw = origin.getYaw() + (float) (Math.sin(recoilTick * 1.7) * 1.6 * fade);
+                float pitch = (float) (slamPitch * fade + 5.0 * Math.sin(recoilTick * 1.3) * fade);
+                lockPlayer(target, origin.clone().add(shakeX, 0, shakeZ), yaw, pitch);
+            } else {
+                lockPlayer(target, origin, origin.getYaw(), 0f);
+            }
+        }
+    }
+
+    private static void lockPlayer(Player target, Location loc, float yaw, float pitch) {
+        Location copy = loc.clone();
+        copy.setYaw(yaw);
+        copy.setPitch(pitch);
+        target.teleport(copy);
+        target.setVelocity(new Vector(0, 0, 0));
+    }
+
+    private static BlockData resolveGroundBlock(World world, Location origin) {
+        Block below = world.getBlockAt(origin.getBlockX(), origin.getBlockY() - 1, origin.getBlockZ());
+        if (below.getType().isSolid() && !below.isLiquid()) {
+            return below.getBlockData();
+        }
+        Block twoBelow = world.getBlockAt(origin.getBlockX(), origin.getBlockY() - 2, origin.getBlockZ());
+        if (twoBelow.getType().isSolid() && !twoBelow.isLiquid()) {
+            return twoBelow.getBlockData();
+        }
+        return Material.STONE.createBlockData();
+    }
+
+    /** Spawns 18 temporary cracked ground-shell plates in two radial rings — zero world block edits. */
+    private static void spawnCrater(World world, Location origin, BlockData data,
+                                    List<CraterPlate> plates, SessionCleanup session) {
+        int[] counts = {10, 12};
+        double[] radii = {1.30, 2.58};
+        float[] tilts = {32f, 20f};
+        float[] widths = {0.92f, 1.08f};
+        float[] thicknesses = {0.22f, 0.18f};
+        float[] depths = {0.82f, 0.96f};
+        for (int r = 0; r < counts.length; r++) {
+            int n = counts[r];
+            for (int i = 0; i < n; i++) {
+                float angle = (float) (Math.PI * 2.0 * i / n + r * 0.25 + (RANDOM.nextDouble() - 0.5) * 0.16);
+                double rad = radii[r] + (RANDOM.nextDouble() - 0.5) * 0.2;
+                float tiltRad = (float) Math.toRadians(tilts[r] + (RANDOM.nextFloat() - 0.5f) * 14f);
+                float yOffset = r == 0 ? 0.08f : -0.02f;
+                Location start = origin.clone().add(Math.cos(angle) * rad, -0.55, Math.sin(angle) * rad);
+                Location target = origin.clone().add(Math.cos(angle) * rad, yOffset, Math.sin(angle) * rad);
+                float w = widths[r];
+                float th = thicknesses[r];
+                float d = depths[r];
+
+                BlockDisplay bd = world.spawn(start, BlockDisplay.class, disp -> {
+                    disp.setBlock(data);
+                    disp.setBrightness(new Display.Brightness(15, 15));
+                    disp.setTeleportDuration(3);
+                    disp.setInterpolationDuration(4);
+                    disp.setInterpolationDelay(0);
+                    disp.setTransformation(plateTransform(angle, tiltRad * 0.2f, w, th, d));
+                });
+                bd.teleport(target);
+                bd.setTransformation(plateTransform(angle, tiltRad, w, th, d));
+                plates.add(new CraterPlate(bd, target, angle, tiltRad, w, th, d));
+                session.add(bd);
+            }
+        }
+    }
+
+    /** Secondary shockwave pulse making the cracked shell plates jump slightly outward. */
+    private static void pulseCrater(List<CraterPlate> plates, float boost) {
+        for (CraterPlate p : plates) {
+            if (p.display.isDead()) continue;
+            p.display.setInterpolationDuration(3);
+            p.display.setInterpolationDelay(0);
+            Location popped = p.targetLoc.clone().add(0, 0.18 * boost, 0);
+            p.display.teleport(popped);
+            p.display.setTransformation(plateTransform(p.angle, Math.min(1.1f, p.tiltRad * 1.25f), p.width, p.thickness, p.depth));
+        }
+    }
+
+    private static Transformation plateTransform(float yawAngle, float tiltOutRad, float w, float th, float d) {
+        AxisAngle4f yaw = new AxisAngle4f(-yawAngle, 0f, 1f, 0f);
+        AxisAngle4f tilt = new AxisAngle4f(-tiltOutRad, 1f, 0f, 0f);
+        return new Transformation(
+                new Vector3f(-w * 0.5f, 0f, -d * 0.5f),
+                yaw,
+                new Vector3f(w, th, d),
+                tilt
+        );
+    }
+
+    private static void groundCrackParticles(World world, Location origin, BlockData data, int count, double power) {
+        Location low = origin.clone().add(0, 0.15, 0);
+        world.spawnParticle(Particle.BLOCK, low, count, 1.4 * power, 0.25, 1.4 * power, 0.18, data);
+        world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, low, (int) (10 * power), 1.3, 0.15, 1.3, 0.03);
+        world.spawnParticle(Particle.END_ROD, low, Math.max(4, (int) (count * 0.22)), 1.15 * power, 0.12, 1.15 * power, 0.025);
+    }
+
     private static ItemDisplay spawnItemDisplay(World world, Location loc, ItemStack stack, float scale, float zRotDeg) {
         return world.spawn(loc, ItemDisplay.class, d -> {
             d.setItemStack(stack);
             d.setBillboard(Display.Billboard.FIXED);
             d.setBrightness(new Display.Brightness(15, 15));
+            d.setTeleportDuration(2);
+            d.setInterpolationDuration(2);
+            d.setInterpolationDelay(0);
             d.setTransformation(new Transformation(
                     new Vector3f(0f, 0f, 0f),
                     new AxisAngle4f((float) Math.toRadians(zRotDeg), 0f, 0f, 1f),
@@ -497,6 +740,9 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         return world.spawn(loc, BlockDisplay.class, d -> {
             d.setBlock(data);
             d.setBrightness(new Display.Brightness(15, 15));
+            d.setTeleportDuration(2);
+            d.setInterpolationDuration(2);
+            d.setInterpolationDelay(0);
             d.setTransformation(new Transformation(
                     new Vector3f(-scale * 0.5f, 0f, -scale * 0.5f),
                     new AxisAngle4f(0f, 0f, 1f, 0f),
@@ -520,8 +766,8 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         ItemStack stack = new ItemStack(mat);
         for (int i = 0; i < count; i++) {
             double angle = (Math.PI * 2.0 * i / count) + (RANDOM.nextDouble() - 0.5) * 0.4;
-            double speed = 0.22 + RANDOM.nextDouble() * 0.34;
-            Vector vel = new Vector(Math.cos(angle) * speed, 0.34 + RANDOM.nextDouble() * 0.38, Math.sin(angle) * speed);
+            double speed = 0.24 + RANDOM.nextDouble() * 0.36;
+            Vector vel = new Vector(Math.cos(angle) * speed, 0.38 + RANDOM.nextDouble() * 0.42, Math.sin(angle) * speed);
             ItemDisplay d = spawnItemDisplay(world, center, stack, scale, RANDOM.nextFloat() * 360f);
             shards.add(new Shard(d, vel, (RANDOM.nextFloat() - 0.5f) * 0.65f));
             session.add(d);
@@ -542,13 +788,28 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         Location mid = center.clone().add(0, 0.9, 0);
         world.spawnParticle(Particle.FLASH, mid, 1, 0, 0, 0, 0, Color.WHITE);
         world.spawnParticle(Particle.EXPLOSION, mid, 1, 0, 0, 0, 0);
-        world.spawnParticle(Particle.DUST, mid, 48, 0.9, 0.7, 0.9, 0, c1);
-        world.spawnParticle(Particle.DUST, mid, 36, 0.9, 0.6, 0.9, 0, c2);
-        world.spawnParticle(Particle.CRIT, mid, 28, 0.8, 0.6, 0.8, 0.25);
-        for (int i = 0; i < 28; i++) {
-            double a = Math.PI * 2.0 * i / 28.0;
-            Location p = center.clone().add(Math.cos(a) * radius, 0.15, Math.sin(a) * radius);
-            world.spawnParticle(Particle.DUST, p, 2, 0.05, 0.05, 0.05, 0, i % 2 == 0 ? c1 : c2);
+        world.spawnParticle(Particle.DUST, mid, 52, 0.95, 0.7, 0.95, 0, c1);
+        world.spawnParticle(Particle.DUST, mid, 38, 0.9, 0.6, 0.9, 0, c2);
+        world.spawnParticle(Particle.CRIT, mid, 30, 0.85, 0.6, 0.85, 0.25);
+        for (int i = 0; i < 36; i++) {
+            double a = Math.PI * 2.0 * i / 36.0;
+            Location p1 = center.clone().add(Math.cos(a) * radius, 0.16, Math.sin(a) * radius);
+            Location p2 = center.clone().add(Math.cos(a) * (radius * 0.58), 0.26, Math.sin(a) * (radius * 0.58));
+            world.spawnParticle(Particle.DUST, p1, 2, 0.05, 0.05, 0.05, 0, i % 2 == 0 ? c1 : c2);
+            world.spawnParticle(Particle.DUST, p2, 1, 0.03, 0.03, 0.03, 0, i % 2 == 0 ? c2 : c1);
+            if (i % 4 == 0) world.spawnParticle(Particle.END_ROD, p1, 1, 0, 0.08, 0, 0.04);
+        }
+        // APEX expanding outer pressure wave + vertical climax sky pillar
+        for (int i = 0; i < 40; i++) {
+            double a = Math.PI * 2.0 * i / 40.0;
+            Location outer = center.clone().add(Math.cos(a) * (radius * 1.28), 0.12, Math.sin(a) * (radius * 1.28));
+            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, outer, 1, 0.08, 0.06, 0.08, 0.02);
+            if (i % 5 == 0) world.spawnParticle(Particle.DUST, outer, 2, 0.04, 0.08, 0.04, 0, c1);
+        }
+        for (double y = 0.4; y <= 9.2; y += 0.65) {
+            Location beam = center.clone().add(0, y, 0);
+            world.spawnParticle(Particle.DUST, beam, 3, 0.18, 0.12, 0.18, 0, y < 4.5 ? c1 : c2);
+            if (((int) (y * 2)) % 2 == 0) world.spawnParticle(Particle.END_ROD, beam, 1, 0.06, 0.06, 0.06, 0.01);
         }
     }
 
@@ -567,20 +828,20 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
         double rot = tick * 0.14;
         for (int i = 0; i < count; i++) {
             double a = rot + (Math.PI * 2.0 * i / count);
-            Location p = center.clone().add(Math.cos(a) * radius, 0.05, Math.sin(a) * radius);
+            Location p = center.clone().add(Math.cos(a) * radius, 0.06, Math.sin(a) * radius);
             world.spawnParticle(Particle.DUST, p, 1, 0.015, 0.015, 0.015, 0, i % 3 == 0 ? second : first);
         }
     }
 
     private static void energyArc(World world, Location center, Vector dir, Vector right, int frame, Particle.DustOptions color) {
-        double sweep = frame / 9.0;
-        double radius = 0.8 + sweep * 1.45;
-        for (int i = 0; i < 14; i++) {
-            double t = -1.0 + 2.0 * i / 13.0;
+        double sweep = frame / 12.0;
+        double radius = 0.85 + sweep * 1.55;
+        for (int i = 0; i < 16; i++) {
+            double t = -1.0 + 2.0 * i / 15.0;
             Location p = center.clone()
                     .add(right.clone().multiply(t * radius))
-                    .add(0, (1.0 - t * t) * 0.45 - 0.15 + t * 0.35, 0)
-                    .add(dir.clone().multiply(0.35 + sweep * 0.6));
+                    .add(0, (1.0 - t * t) * 0.48 - 0.15 + t * 0.38, 0)
+                    .add(dir.clone().multiply(0.35 + sweep * 0.65));
             world.spawnParticle(Particle.DUST, p, 2, 0.025, 0.025, 0.025, 0, i % 2 == 0 ? GOLD : color);
             if (i % 3 == 0) world.spawnParticle(Particle.END_ROD, p, 1, 0, 0, 0, 0);
         }
@@ -605,9 +866,10 @@ public final class BukkitBanAnimation implements BanAnimationService, Listener {
             WrapperPlayServerSpawnEntity spawn = new WrapperPlayServerSpawnEntity(
                     entityId, Optional.of(uuidOr(npcUuid)), EntityTypes.PLAYER,
                     new Vector3d(loc.getX(), loc.getY(), loc.getZ()), 0f, loc.getYaw(), loc.getYaw(), 0, Optional.empty());
+            // Minecraft 1.21.11 shifted player metadata indices (index 17 is now Float, NOT Byte).
+            // Sending only index 0 (entity flags) prevents Network Protocol Error disconnects on 1.21.11.
             List<EntityData<?>> metadata = List.of(
-                    new EntityData<>(0, EntityDataTypes.BYTE, (byte) 0x00),
-                    new EntityData<>(17, EntityDataTypes.BYTE, (byte) 0x7F)
+                    new EntityData<>(0, EntityDataTypes.BYTE, (byte) 0x00)
             );
             WrapperPlayServerEntityMetadata metaPacket = new WrapperPlayServerEntityMetadata(entityId, metadata);
             WrapperPlayServerEntityEquipment equip = new WrapperPlayServerEntityEquipment(

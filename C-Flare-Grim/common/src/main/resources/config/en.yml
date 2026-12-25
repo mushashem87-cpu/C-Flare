@@ -81,7 +81,7 @@ ban-animation:
 
 resource-pack:
     enabled: true
-    required: true
+    required: false
     port: 25580
     public-host: ""
     external-url: ""

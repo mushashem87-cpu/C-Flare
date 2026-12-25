@@ -6,6 +6,7 @@ import ac.grim.grimac.api.event.events.CompletePredictionEvent;
 import ac.grim.grimac.api.storage.verbose.Verbose;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
+import ac.grim.grimac.checks.impl.inventory.MenuGraceRegistry;
 import ac.grim.grimac.checks.type.PostPredictionListener;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
@@ -37,6 +38,15 @@ public class OffsetHandler extends Check implements PostPredictionListener {
         if (!predictionComplete.isChecked()) return;
 
         double offset = predictionComplete.getOffset();
+
+        // Server-owned control menus temporarily suppress movement-side prediction flags.
+        // Decay accumulated advantage during this bounded grace window rather than carrying
+        // a GUI-transition offset into the first normal movement packets after the menu closes.
+        if (MenuGraceRegistry.isActive(player.uuid)) {
+            advantageGained *= setbackDecayMultiplier;
+            removeOffsetLenience();
+            return;
+        }
 
         if (COMPLETE_CHANNEL.fire(player, this, offset)) return;
 

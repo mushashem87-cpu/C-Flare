@@ -13,6 +13,8 @@ import ac.grim.grimac.platform.api.Platform;
 import ac.grim.grimac.platform.api.sender.Sender;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -40,7 +42,7 @@ import java.util.UUID;
  * Grants InventoryMoveA/B grace on open, click, and close to eliminate false bans.
  */
 public final class BukkitControlMenu implements ControlMenuService, Listener {
-    private enum Page { HOME, PLAYERS, REPLAYS, PACK }
+    private enum Page { HOME, CHECKS, ANIMATIONS, PLAYERS, REPLAYS, PACK, LOGS }
 
     private static final long MENU_GRACE_MS = 3000L;
 
@@ -66,6 +68,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         UUID uuid = player.getUniqueId();
         InventoryMoveA.grantMenuGrace(uuid, MENU_GRACE_MS);
         InventoryMoveB.grantMenuGrace(uuid, MENU_GRACE_MS);
+        MenuGraceRegistry.grant(uuid, MENU_GRACE_MS);
     }
 
     @Override
@@ -88,6 +91,9 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         grantGrace(player);
         switch (requested) {
             case "players", "shield" -> openPlayers(player);
+            case "checks", "modules" -> openChecks(player);
+            case "animations", "punishments", "bans" -> openAnimations(player);
+            case "logs", "alerts" -> openLogs(player);
             case "replays", "replay" -> openReplays(player);
             case "pack", "resourcepack" -> openPack(player);
             default -> openHome(player);
@@ -103,6 +109,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         grantGrace(player);
         if (event.getClickedInventory() != top) return;
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.55f, 1.25f);
 
         int slot = event.getRawSlot();
         if (slot == 49) {
@@ -154,7 +161,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
 
     private void openHome(Player player) {
         String title = EmbeddedPackServer.useIcons()
-                ? "\u00A7f" + PackIcons.OWNER + " " + PackIcons.WORDMARK + " \u00A78\u2503 \u00A76COCKPIT"
+                ? "\u00A7f\uE311\uE300\uE316" + PackIcons.OWNER + " " + PackIcons.WORDMARK + " \u00A76COCKPIT"
                 : "\u00A78\u2503 \u00A74\u00A7lC-FLARE NEXUS \u00A78\u2022 \u00A76COCKPIT";
         MenuHolder holder = create(Page.HOME, title);
         decorateCockpit(holder.inventory);
@@ -226,12 +233,51 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
                 List.of("\u00A77View all commands & version", "", "\u00A7e\u25B6 Run /cflare help"),
                 "cflare help");
 
+        button(holder, 37, Material.COMPARATOR, "\u00A7eChecks & Modules", List.of("\u00A77Detection module overview", "\u00A7eLeft-Click to open"), "cflare menu checks");
+        button(holder, 39, Material.ANVIL, "\u00A7ePunishment Animations", List.of("\u00A77Ban presentation overview", "\u00A7eLeft-Click to open"), "cflare menu animations");
+        button(holder, 41, Material.BOOK, "\u00A7eLogs & Alerts", List.of("\u00A77Player intelligence and alert area", "\u00A7eLeft-Click to open"), "cflare menu logs");
         button(holder, 49, Material.BARRIER, "\u00A7c\u2716 Close Cockpit", List.of("\u00A77Exit C-Flare Control Deck"), null);
         player.openInventory(holder.inventory);
     }
 
+    private void openChecks(Player player) {
+        MenuHolder holder = create(Page.CHECKS, "\u00A7f\uE311\uE301\uE316\u00A7c\u00A7lCHECKS & MODULES");
+        decorateCockpit(holder.inventory);
+        button(holder, 20, Material.SHIELD, "\u00A7aShield Core", List.of("\u00A77Threat correlation and mitigation", "\u00A77Risk scoring safeguards"), null);
+        button(holder, 22, Material.COMPARATOR, "\u00A7eSimulation", List.of("\u00A77Movement prediction validation", "\u00A77Menu grace protection retained"), null);
+        buttonModel(holder, 24, Material.PAPER, "\u00A76TimerLimit", List.of("\u00A77Setback-only safety policy", "\u00A77Excluded from independent auto-ban scoring"), null, "ui_timerlimit");
+        buttonModel(holder, 29, Material.PAPER, "\u00A7aShield Active", List.of("\u00A77Protection subsystem status indicator"), null, "ui_status_safe");
+        buttonModel(holder, 31, Material.PAPER, "\u00A7dShadow Mode", List.of("\u00A77Observe and correlate before enforcement"), null, "ui_shadow");
+        buttonModel(holder, 33, Material.PAPER, "\u00A7eMonitoring", List.of("\u00A77Warning / review status indicator"), null, "ui_status_warning");
+        buttonModel(holder, 35, Material.PAPER, "\u00A7cCritical", List.of("\u00A77Critical state indicator"), null, "ui_status_critical");
+        buttonModel(holder, 38, Material.PAPER, "\u00A7aON", List.of("\u00A77Active-state pill artwork"), null, "ui_toggle_on");
+        buttonModel(holder, 40, Material.PAPER, "\u00A78OFF", List.of("\u00A77Inactive-state pill artwork"), null, "ui_toggle_off");
+        footer(holder);
+        player.openInventory(holder.inventory);
+    }
+
+    private void openAnimations(Player player) {
+        MenuHolder holder = create(Page.ANIMATIONS, "\u00A7f\uE311\uE302\uE316\u00A76\u00A7lBAN ANIMATIONS");
+        decorateCockpit(holder.inventory);
+        button(holder, 20, Material.NETHER_STAR, "\u00A76Cinematic Sequence", List.of("\u00A77Ten supported presentation scenes", "\u00A77Server-side effects remain isolated"), null);
+        button(holder, 22, Material.REDSTONE, "\u00A7cImpact Effects", List.of("\u00A77Crater and player-slam routines retained"), null);
+        button(holder, 24, Material.SHIELD, "\u00A7aCompatibility Guard", List.of("\u00A77No legacy EntityData index 17 usage"), null);
+        footer(holder);
+        player.openInventory(holder.inventory);
+    }
+
+    private void openLogs(Player player) {
+        MenuHolder holder = create(Page.LOGS, "\u00A7f\uE311\uE304\uE316\u00A7d\u00A7lPLAYER LOGS");
+        decorateCockpit(holder.inventory);
+        button(holder, 20, Material.PLAYER_HEAD, "\u00A7bPlayer Management", List.of("\u00A77Online players and shield reports", "\u00A7eOpen player radar"), "cflare menu players");
+        button(holder, 22, Material.WRITABLE_BOOK, "\u00A76Replay Evidence", List.of("\u00A77Read-only saved evidence metadata"), "cflare menu replays");
+        button(holder, 24, Material.BELL, "\u00A7eAlerts", List.of("\u00A77Live alert routing is managed by server configuration"), null);
+        footer(holder);
+        player.openInventory(holder.inventory);
+    }
+
     private void openPlayers(Player player) {
-        String title = "\u00A7f" + icon(PackIcons.OWNER) + "\u00A7b\u00A7lPLAYER RADAR \u00A78\u2503 \u00A77Shield";
+        String title = "\u00A7f\uE311\uE305\uE316\u00A7b\u00A7lPLAYER RADAR";
         MenuHolder holder = create(Page.PLAYERS, title);
         decorateCockpit(holder.inventory);
         List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
@@ -252,7 +298,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
     }
 
     private void openReplays(Player player) {
-        String title = "\u00A7f" + icon(PackIcons.REPLAY) + "\u00A76\u00A7lREPLAY VAULT \u00A78\u2503 \u00A77Evidence";
+        String title = "\u00A7f\uE311\uE300\uE316\u00A76\u00A7lREPLAY VAULT";
         MenuHolder holder = create(Page.REPLAYS, title);
         decorateCockpit(holder.inventory);
         List<ReplayLibrary.ReplayFileInfo> replays = ReplayRecorder.listSavedReplays(28);
@@ -273,7 +319,7 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
     }
 
     private void openPack(Player player) {
-        String title = "\u00A7f" + icon(PackIcons.WORDMARK_SMALL) + "\u00A7a\u00A7lPACK ENGINE \u00A78\u2503 \u00A77Diagnostics";
+        String title = "\u00A7f\uE311\uE303\uE316\u00A7a\u00A7lPACK ENGINE";
         MenuHolder holder = create(Page.PACK, title);
         decorateCockpit(holder.inventory);
         boolean resource = EmbeddedPackServer.hasEmbeddedPackResource();
@@ -303,19 +349,17 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
     }
 
     private void decorateCockpit(Inventory inventory) {
-        ItemStack dark = item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
-        ItemStack crimson = item(Material.RED_STAINED_GLASS_PANE, " ", List.of());
-        ItemStack gold = item(Material.YELLOW_STAINED_GLASS_PANE, " ", List.of());
-        ItemStack deck = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
-        for (int i = 0; i < 54; i++) inventory.setItem(i, deck);
+        ItemStack blank = item(Material.PAPER, " ", List.of());
+        for (int i = 0; i < 54; i++) inventory.setItem(i, blank);
+        // Thin maroon/gold frame; the resource-pack title banner supplies page identity.
+        ItemStack trim = item(Material.PAPER, " ", List.of());
         for (int i = 0; i < 9; i++) {
-            ItemStack trim = (i == 4) ? gold : ((i % 2 == 0) ? crimson : dark);
             inventory.setItem(i, trim);
-            inventory.setItem(45 + i, (i % 2 == 0) ? crimson : dark);
+            inventory.setItem(45 + i, trim);
         }
         for (int row = 1; row < 5; row++) {
-            inventory.setItem(row * 9, dark);
-            inventory.setItem(row * 9 + 8, dark);
+            inventory.setItem(row * 9, trim);
+            inventory.setItem(row * 9 + 8, trim);
         }
     }
 
@@ -328,15 +372,61 @@ public final class BukkitControlMenu implements ControlMenuService, Listener {
         if (command != null) holder.commands.put(slot, command);
     }
 
+    private void buttonModel(MenuHolder holder, int slot, Material material, String name, List<String> lore,
+                             String command, String model) {
+        holder.inventory.setItem(slot, item(material, name, lore, model));
+        if (command != null) holder.commands.put(slot, command);
+    }
+
     private ItemStack item(Material material, String name, List<String> lore) {
+        return item(material, name, lore, modelFor(material));
+    }
+
+    private ItemStack item(Material material, String name, List<String> lore, String requestedModel) {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(name);
             meta.setLore(lore);
+            String model = requestedModel;
+            if (model != null) {
+                try {
+                    meta.getClass().getMethod("setItemModel", NamespacedKey.class)
+                            .invoke(meta, new NamespacedKey("cflare", model));
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // Older Spigot/Paper 1.21 builds retain the vanilla fallback icon.
+                }
+            }
+            if (material == Material.PAPER && (name == null || name.isBlank() || " ".equals(name))) {
+                try {
+                    meta.getClass().getMethod("setHideTooltip", boolean.class).invoke(meta, true);
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // Tooltip hiding is optional on older APIs.
+                }
+            }
             stack.setItemMeta(meta);
         }
         return stack;
+    }
+
+    private static String modelFor(Material material) {
+        return switch (material) {
+            case PAPER, BLACK_STAINED_GLASS_PANE, RED_STAINED_GLASS_PANE,
+                    YELLOW_STAINED_GLASS_PANE, GRAY_STAINED_GLASS_PANE -> "ui_blank";
+            case NETHER_STAR -> "ui_dashboard";
+            case SHIELD -> "ui_shield";
+            case PLAYER_HEAD -> "ui_players";
+            case WRITABLE_BOOK, WRITTEN_BOOK -> "ui_replays";
+            case EMERALD, REDSTONE, EMERALD_BLOCK, REDSTONE_BLOCK, LIME_DYE, RED_DYE,
+                    LIME_CONCRETE, RED_CONCRETE -> "ui_pack";
+            case COMPARATOR -> "ui_checks";
+            case ANVIL -> "ui_animations";
+            case BOOK, BELL -> "ui_logs";
+            case CLOCK -> "ui_reload";
+            case BARRIER -> "ui_close";
+            case ARROW -> "ui_back";
+            default -> null;
+        };
     }
 
     private static int nextGridSlot(int slot) {

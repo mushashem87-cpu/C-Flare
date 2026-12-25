@@ -34,7 +34,7 @@ import java.util.Map;
  * <p>
  * Update 31 improvements:
  * <ul>
- *   <li>Defaults {@code resource-pack.required} to {@code true} so joining players auto-download the pack.</li>
+ *   <li>Defaults {@code resource-pack.required} to {@code false} so a transient LAN/Wi-Fi pack failure never locks players out.</li>
  *   <li>Tracks delivery per {@link GrimPlayer} session instance via a synchronized {@link WeakHashMap}
  *       so rejoining players ALWAYS re-receive the pack with zero memory leaks (no stale static UUID set).</li>
  *   <li>Auto-detects a non-loopback IPv4 address when {@code public-host} is blank or {@code 127.0.0.1}.</li>
@@ -45,7 +45,7 @@ import java.util.Map;
  * <pre>
  * resource-pack:
  *   enabled: true
- *   required: true
+ *   required: false
  *   port: 25580
  *   public-host: ""            # blank = auto-detect LAN/public IPv4; set explicitly for public hosting
  *   external-url: ""           # if set, bypasses built-in HTTP server
@@ -67,6 +67,8 @@ public final class EmbeddedPackServer {
     private static volatile int boundPort = -1;
     private static volatile int lastAttemptedPort = -1;
     private static volatile String cachedDetectedHost = null;
+    private static volatile long lastDetectMs = 0L;
+    private static final long DETECT_TTL_MS = 5_000L;
     private static volatile ClientPackStatus latestClientStatus;
     private static final Map<UUID, ClientPackStatus> CLIENT_STATUSES = new ConcurrentHashMap<>();
     private static volatile ExecutorService httpExecutor;
@@ -143,14 +145,14 @@ public final class EmbeddedPackServer {
                 || "FAILED_RELOAD".equals(status) || "DECLINED".equals(status)) {
             LogUtil.warn("C-Flare Pack: client " + playerName + " reported " + status
                     + " for pack " + packId + " (" + diagnosticSummary() + ").");
-            boolean required = true;
+            boolean required = false;
             try {
-                required = GrimAPI.INSTANCE.getConfigManager().getConfig().getBooleanElse("resource-pack.required", true);
+                required = GrimAPI.INSTANCE.getConfigManager().getConfig().getBooleanElse("resource-pack.required", false);
             } catch (Throwable ignored) {}
             if (required && player.platformPlayer != null) {
                 String hint = "DECLINED".equals(status)
                         ? "Please accept the C-Flare Resource Pack to play."
-                        : "Pack download failed (" + status + "). If you use OpSec, allow local resource packs.";
+                        : "Pack download failed (" + status + "). Check resource-pack.public-host/port or set resource-pack.required: false.";
                 String kickScreen = ac.grim.grimac.manager.ban.BanScreen.kicked(hint);
                 GrimAPI.INSTANCE.getScheduler().getEntityScheduler().execute(
                         player.platformPlayer, GrimAPI.INSTANCE.getGrimPlugin(),
@@ -215,12 +217,12 @@ public final class EmbeddedPackServer {
 
             // Resolve/start first: a missing resource or bind failure must remain retryable
             // for this session rather than being recorded as a successful delivery attempt.
-            String url = resolveUrl(cfg);
+            String url = resolveUrl(cfg, player);
             if (url == null || url.isBlank()) return false;
             if (!SENT_SESSIONS.add(player)) return true;
 
             String hash = sha1Hex;
-            boolean required = cfg.getBooleanElse("resource-pack.required", true);
+            boolean required = cfg.getBooleanElse("resource-pack.required", false);
             String promptText = cfg.getStringElse("resource-pack.prompt", DEFAULT_PROMPT);
             if (promptText == null || promptText.isBlank()) {
                 promptText = DEFAULT_PROMPT;
@@ -242,10 +244,9 @@ public final class EmbeddedPackServer {
         }
     }
 
-    private static String resolveUrl(ConfigManager cfg) {
+    private static String resolveUrl(ConfigManager cfg, GrimPlayer player) {
         // The SHA-1 sent in the play packet must describe the exact embedded bytes even
-        // when the HTTP payload is hosted externally. Previously external-url bypassed
-        // resource loading and sent an empty hash, which clients may reject or mishandle.
+        // when the HTTP payload is hosted externally.
         if (!loadEmbeddedPack()) return "";
         String external = cfg.getStringElse("resource-pack.external-url", "");
         if (external != null && !external.isBlank()) {
@@ -255,8 +256,18 @@ public final class EmbeddedPackServer {
         if (server == null || packBytes == null) return "";
 
         String host = cfg.getStringElse("resource-pack.public-host", "");
-        if (host == null || host.isBlank() || "127.0.0.1".equals(host.trim()) || "localhost".equalsIgnoreCase(host.trim())) {
-            host = detectReachableIpv4();
+        if (host == null || host.isBlank() || "auto".equalsIgnoreCase(host.trim())
+                || "127.0.0.1".equals(host.trim()) || "localhost".equalsIgnoreCase(host.trim())) {
+            // 1st priority: read the exact IP/domain this player connected to via virtual host (Paper/Purpur/Spigot).
+            String virtualHost = readPlayerVirtualHost(player);
+            if (virtualHost != null && !virtualHost.isBlank()) {
+                host = virtualHost;
+                cachedDetectedHost = virtualHost;
+                lastDetectMs = System.currentTimeMillis();
+            } else {
+                // 2nd priority: live IPv4 network interface detection (refreshes every 5s).
+                host = detectReachableIpv4();
+            }
         } else {
             host = host.trim();
         }
@@ -264,9 +275,35 @@ public final class EmbeddedPackServer {
         return "http://" + host + ":" + port + RESOURCE_PATH;
     }
 
+    /**
+     * Reads the exact server IP or domain the player connected to using reflection so common/
+     * stays platform-independent (works automatically on Paper/Purpur/Spigot without editing config.yml).
+     */
+    private static String readPlayerVirtualHost(GrimPlayer player) {
+        if (player == null || player.platformPlayer == null) return null;
+        try {
+            Object nativePlayer = player.platformPlayer.getNative();
+            if (nativePlayer == null) return null;
+            Object result = nativePlayer.getClass().getMethod("getVirtualHost").invoke(nativePlayer);
+            if (result instanceof InetSocketAddress isa) {
+                String raw = isa.getHostString();
+                if (raw == null) return null;
+                raw = raw.trim();
+                // Strip trailing DNS dot (e.g., "play.example.com.") and reject wildcard/empty/IPv6-with-colons
+                while (raw.endsWith(".")) raw = raw.substring(0, raw.length() - 1);
+                if (raw.isBlank() || "0.0.0.0".equals(raw) || raw.contains(":")) return null;
+                return raw;
+            }
+        } catch (Throwable ignored) {
+            // Platform does not expose getVirtualHost(); fall back to detectReachableIpv4().
+        }
+        return null;
+    }
+
     private static String detectReachableIpv4() {
+        long now = System.currentTimeMillis();
         String cached = cachedDetectedHost;
-        if (cached != null && !cached.isBlank()) {
+        if (cached != null && !cached.isBlank() && (now - lastDetectMs) < DETECT_TTL_MS) {
             return cached;
         }
         try {
@@ -289,9 +326,13 @@ public final class EmbeddedPackServer {
                 }
             }
             if (best != null) {
+                if (!best.equals(cachedDetectedHost)) {
+                    LogUtil.info("C-Flare Pack: auto-detected host IPv4 " + best
+                            + (cachedDetectedHost != null ? " (updated from " + cachedDetectedHost + ")" : "")
+                            + " (set resource-pack.public-host in config.yml to override).");
+                }
                 cachedDetectedHost = best;
-                LogUtil.info("C-Flare Pack: auto-detected host IPv4 " + best
-                        + " (set resource-pack.public-host in config.yml to override).");
+                lastDetectMs = now;
                 return best;
             }
         } catch (Throwable ignored) {
@@ -300,6 +341,7 @@ public final class EmbeddedPackServer {
         LogUtil.warn("C-Flare Pack: no non-loopback IPv4 detected; falling back to 127.0.0.1. "
                 + "Set resource-pack.public-host in config.yml so remote/mobile players can download the pack!");
         cachedDetectedHost = "127.0.0.1";
+        lastDetectMs = now;
         return "127.0.0.1";
     }
 
@@ -350,7 +392,7 @@ public final class EmbeddedPackServer {
         try {
             configuredHost = GrimAPI.INSTANCE.getConfigManager().getConfig().getStringElse("resource-pack.public-host", "");
         } catch (Throwable ignored) { }
-        String host = configuredHost == null || configuredHost.isBlank() ? cachedDetectedHost : configuredHost.trim();
+        String host = configuredHost == null || configuredHost.isBlank() ? detectReachableIpv4() : configuredHost.trim();
         String url = external != null && !external.isBlank() ? external.trim()
                 : (server != null && bytes != null && host != null && !host.isBlank()
                 ? "http://" + host + ":" + configuredPort() + RESOURCE_PATH : "not resolved yet");

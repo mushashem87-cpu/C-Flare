@@ -137,6 +137,18 @@ public class ThreatShield extends GrimProcessor {
 
         String name = check.getCheckName();
         if (name == null || name.isBlank()) return;
+
+        // These two detectors are deliberately non-punitive in punishments/en.yml.
+        // Do not let Shield's independent weighted-score escalation silently turn either
+        // one into a ban source; retain their forensic evidence for staff review instead.
+        if (name.startsWith("Simulation") || name.equalsIgnoreCase("TimerLimit")) {
+            int ping = safePing();
+            confidence.recordFlag(name, weightOf(name), false, ping, now);
+            mitigator.recordFlag(name, 0.0, false, ping, now);
+            publishReport(now);
+            return;
+        }
+
         boolean hard = isHardEvidence(name);
         double baseWeight = weightOf(name);
         double weight = baseWeight;
